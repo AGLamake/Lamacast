@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# IDE
+.idea/
+.vscode/
+
+# PyInstaller
+build/
+dist/
+
+# Local config and secrets
+config.yml
+sessions.json
+
+# Data and media
+recordings/
+*.mp4
+*.zip
+
+# Reference project (not part of this code)
+go-let-observer-master/
