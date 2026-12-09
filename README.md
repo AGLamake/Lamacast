@@ -16,3 +16,5 @@ The project is being rebuilt, see [docs/DESIGN.md](docs/DESIGN.md) (in Russian).
 uv sync
 uv run pytest
 ```
+
+Code and commit conventions: [docs/CODE_STYLE.md](docs/CODE_STYLE.md).
