@@ -47,10 +47,6 @@ cd python_rewrite
 python src/main.py config.yml
 ```
 
-## Testing
+## Debug scripts
 
-You can run the verification tests to ensure everything is set up correctly:
-
-```bash
-python test_worker.py
-```
+Manual helpers live in `tools/`; run them from this folder, e.g. `python -m tools.check_roles`.

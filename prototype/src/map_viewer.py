@@ -26,26 +26,6 @@ UNREAL_TO_METERS = 100.0
 WORLD_LIMIT = 100000.0 # 1km from center
 
 
-class a:
-    def __init__(self):
-        ...
-
-    def test(self):
-        ...
-
-class b:
-    def __init__(self):
-        ...
-
-    def test(self):
-        ...
-
-a = a()
-b = b()
-
-a.test()
-b.test()
-
 class UnicodeFont:
     def __init__(self, font_names: List[str], size: int, bold: bool = False):
         self.fonts = []
