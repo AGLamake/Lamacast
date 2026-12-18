@@ -25,10 +25,13 @@ uv run pytest
 uv run ruff check . && uv run mypy
 ```
 
-Recordings of old prototype matches can be turned into `.lcast` files:
+Record a match from a server you can reach over RCON (reading commands only), and convert
+recordings of the old prototype:
 
 ```bash
-uv run python -m lamacast.recording.convert recordings/*.jsonl -o converted/
+export LAMACAST_RCON_PASSWORD=...        # or you will be asked
+uv run lamacast record --host 203.0.113.5 --port 7779
+uv run lamacast convert recordings/ -o converted/
 ```
 
 ## License

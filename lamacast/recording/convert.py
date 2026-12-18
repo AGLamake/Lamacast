@@ -1,6 +1,5 @@
 """Converts recordings of the old prototype (.jsonl, one full frame per line) to .lcast."""
 
-import argparse
 import json
 import sys
 from collections import Counter
@@ -177,9 +176,18 @@ def megabytes(path: Path) -> float:
     return path.stat().st_size / 1_000_000
 
 
+def expand(paths: list[Path]) -> list[Path]:
+    """Files as they are; a folder stands for the .jsonl files in it."""
+    return [
+        f for path in paths for f in (sorted(path.glob("*.jsonl")) if path.is_dir() else [path])
+    ]
+
+
 def convert_all(sources: list[Path], folder: Path | None) -> int:
     """Convert every file; returns how many were left unconverted (with a warning each)."""
     failed = 0
+    if folder:
+        folder.mkdir(parents=True, exist_ok=True)
     for source in sources:
         target = (folder or source.parent) / (source.name.removesuffix(".jsonl") + ".lcast")
         if target.exists():
@@ -202,19 +210,3 @@ def convert_all(sources: list[Path], folder: Path | None) -> int:
             f"{done.frames} frames, {done.events} events{note}"
         )
     return failed
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Convert prototype .jsonl recordings to .lcast")
-    parser.add_argument("files", nargs="+", type=Path)
-    parser.add_argument(
-        "-o", "--out", type=Path, help="folder for the results (default: beside the source)"
-    )
-    args = parser.parse_args(argv)
-    if args.out:
-        args.out.mkdir(parents=True, exist_ok=True)
-    return 1 if convert_all(args.files, args.out) else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

@@ -6,7 +6,7 @@ import pytest
 
 from lamacast.model import Chat, Kill, Position, Side
 from lamacast.recording import RecordingReader
-from lamacast.recording.convert import SkippedFileError, convert_all, convert_file, main
+from lamacast.recording.convert import SkippedFileError, convert_all, convert_file, expand
 
 KILL = (
     "[213 ms (1768743298)] KILL: Neon(Axis/76561198000000002) -> "
@@ -129,9 +129,18 @@ def test_an_existing_result_is_not_replaced(
     assert "already exists" in capsys.readouterr().err
 
 
-def test_the_command_line_writes_to_the_chosen_folder(tmp_path: Path) -> None:
+def test_a_folder_stands_for_its_jsonl_files(tmp_path: Path) -> None:
+    write(tmp_path / "b.jsonl", [row(1.0, 0, [])])
+    write(tmp_path / "a.jsonl", [row(1.0, 0, [])])
+    (tmp_path / "notes.txt").write_text("x")
+    single = tmp_path / "b.jsonl"
+    assert expand([tmp_path]) == [tmp_path / "a.jsonl", tmp_path / "b.jsonl"]
+    assert expand([single]) == [single]
+
+
+def test_results_go_to_the_chosen_folder(tmp_path: Path) -> None:
     source = write(tmp_path / "a.jsonl", [row(1.0, 0, []), row(2.0, 0, [])])
-    assert main([str(source), "-o", str(tmp_path / "out")]) == 0
+    assert convert_all([source], tmp_path / "out") == 0
     assert (tmp_path / "out" / "a.lcast").exists()
 
 
