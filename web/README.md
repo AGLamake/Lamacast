@@ -13,3 +13,10 @@ npm run build    # type check and production build into dist/
 ```
 
 Texts live in `src/i18n/en.json` and `src/i18n/ru.json`; a test keeps both files in step.
+
+## Recordings
+
+`src/recording/` reads `.lcast` files in the browser (`RecordingReader.open(file)`): it finds
+the blocks from their headers, so seeking unpacks one chunk, not the file. It is tested against
+the same files and expected streams as the Python reader, in `tests/fixtures/lcast/`
+(regenerate with `scripts/gen_lcast_fixtures.py` only when the format changes).
