@@ -30,7 +30,7 @@ class RecordingWriter:
 
     def __init__(self, path: Path | str, *, started: int | None = None) -> None:
         self.path = Path(path)
-        self._started = int(time.time() * 1000) if started is None else started
+        self.started = int(time.time() * 1000) if started is None else started
         self._encoder = FrameEncoder(SCALE)
         self._lines: list[str] = []
         self._chunk_start = 0
@@ -108,7 +108,7 @@ class RecordingWriter:
             "format": "lcast",
             "version": FORMAT_VERSION,
             "app": f"lamacast {__version__}",
-            "started": self._started,
+            "started": self.started,
             "game": "hll",
             "scale": SCALE,
             "server": first.session.server_name,
