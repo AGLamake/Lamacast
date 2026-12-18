@@ -42,7 +42,7 @@ export function KillFeed({ lines }: { lines: readonly KillLine[] }) {
 
 function Weapon({ id }: { id: string }) {
   const weapon = findWeapon(id)
-  const icon = weaponIcon(id, weapon.name)
+  const icon = weaponIcon(id, weapon.name, weapon.known ? weapon.kind : '')
   return (
     <span
       className="flex items-center gap-1 rounded bg-panel px-1.5 text-xs text-slate-200"

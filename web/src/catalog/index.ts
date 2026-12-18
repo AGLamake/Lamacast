@@ -79,6 +79,11 @@ export function findWeapon(id: string): Weapon & { known: boolean } {
   return found ? { ...found, known: true } : { id, name: id, kind: 'Unknown', known: false }
 }
 
+/** Every weapon the game knows, in catalog order. */
+export function allWeapons(): Weapon[] {
+  return data.weapons
+}
+
 export function findMap(id: string): MapInfo | undefined {
   return mapsById.get(id.toLowerCase())
 }
