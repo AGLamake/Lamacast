@@ -103,3 +103,22 @@ def test_the_log_of_a_recording_has_every_event_in_order(tmp_path: Path) -> None
     assert lines[1].startswith("19:04:43 - Sun, Nov 29\tKILL")
     assert lines[5].endswith("Neon (2): Axis -> None")
     assert lines[7].endswith("VOTESYS: Vote [3] completed. Result: X")
+
+
+def test_derived_lines_are_not_added_twice_to_a_recording_that_stores_them(tmp_path: Path) -> None:
+    def write(path: Path, stored: bool) -> list[str]:
+        yato = PlayerRef("1", "Yato", Side.ALLIES)
+        session = Session("S", "foy_warfare", GameMode.WARFARE)
+        with RecordingWriter(path, started=1_700_000_000_000) as writer:
+            writer.write_frame(
+                Frame.build(0, session, [Player("1", "Yato", Side.ALLIES, role="A")])
+            )
+            writer.write_frame(
+                Frame.build(1000, session, [Player("1", "Yato", Side.ALLIES, role="B")])
+            )
+            if stored:
+                writer.write_event(RoleChange(t=1000, player=yato, old="A", new="B"))
+        return [line for line in render_log(RecordingReader(path)) if "ROLE CHANGED" in line]
+
+    assert len(write(tmp_path / "old.lcast", stored=False)) == 1
+    assert len(write(tmp_path / "new.lcast", stored=True)) == 1

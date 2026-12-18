@@ -6,6 +6,7 @@ stream every reader must produce from them.
 
 import json
 import random
+from datetime import UTC
 from pathlib import Path
 
 from lamacast.analysis import (
@@ -16,23 +17,41 @@ from lamacast.analysis import (
 )
 from lamacast.catalog import load_catalog
 from lamacast.model import (
+    AdminCam,
+    Ban,
     Chat,
     ChatChannel,
+    Connect,
+    Disconnect,
     Frame,
     GameMode,
+    Kick,
     Kill,
+    LevelUp,
+    LogLine,
+    MatchEnd,
+    MatchStart,
     Morale,
+    ObjectiveCaptured,
     Player,
     PlayerRef,
+    PlayerScore,
     Position,
+    RoleChange,
     Score,
     Session,
     Side,
+    TeamSwitch,
+    UnitCreated,
+    UnitDisbanded,
+    UnitSwitch,
+    WarmupEnded,
     event_to_dict,
     frame_to_dict,
 )
 from lamacast.recording import RecordingReader, RecordingWriter
 from lamacast.recording.blocks import pack_block
+from lamacast.recording.textlog import render_log
 
 OUT = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "lcast"
 SECOND = 1000
@@ -231,12 +250,15 @@ def write(name: str, frames: list[Frame], events: list) -> Path:
     path = OUT / name
     path.unlink(missing_ok=True)
     pending = sorted(events, key=lambda e: e.t)
-    with RecordingWriter(path, started=1_700_000_000_000) as writer:
+    with RecordingWriter(path, started=START) as writer:
         for frame in frames:
             writer.write_frame(frame)
             while pending and pending[0].t <= frame.t:
                 writer.write_event(pending.pop(0))
     return path
+
+
+START = 1_700_000_000_000
 
 
 def expected(path: Path) -> dict:
@@ -250,18 +272,89 @@ def expected(path: Path) -> dict:
     }
 
 
+def every_event() -> list:
+    """One of each kind of event, for the text log of both languages."""
+    a = PlayerRef("1", "Anna", Side.ALLIES)
+    b = PlayerRef("2", "Boris", Side.AXIS)
+    kinds = [
+        {"cls": Kill, "killer": a, "victim": b, "weapon": "M1 GARAND"},
+        {"cls": Kill, "killer": b, "victim": a, "weapon": "MG 42", "team_kill": True},
+        {"cls": Kill, "killer": b, "victim": b, "weapon": "FALL"},
+        {"cls": Chat, "player": a, "channel": ChatChannel.TEAM, "text": "hello"},
+        {"cls": Chat, "player": a, "channel": ChatChannel.UNIT, "text": "squad", "unit": "ABLE"},
+        {"cls": Connect, "player": PlayerRef("3", "Carl")},
+        {"cls": Disconnect, "player": PlayerRef("3", "Carl")},
+        {"cls": TeamSwitch, "name": "Boris", "old": Side.AXIS, "new": Side.NONE},
+        {"cls": AdminCam, "player": a, "entered": True},
+        {"cls": AdminCam, "player": a, "entered": False},
+        {"cls": Kick, "name": "Boris", "reason": "AFK\nsecond line"},
+        {"cls": Ban, "name": "Carl", "reason": "cheating"},
+        {"cls": MatchStart, "map_name": "Foy", "mode": GameMode.WARFARE},
+        {"cls": RoleChange, "player": a, "old": "Rifleman", "new": "Medic"},
+        {"cls": UnitSwitch, "player": a, "old": "", "new": "ABLE"},
+        {"cls": UnitSwitch, "player": a, "old": "ABLE", "new": ""},
+        {"cls": UnitCreated, "side": Side.ALLIES, "unit": "ABLE"},
+        {"cls": UnitDisbanded, "side": Side.AXIS, "unit": "BAKER"},
+        {"cls": LevelUp, "player": a, "old": 10, "new": 11},
+        {"cls": PlayerScore, "player": b, "score": Score(1, 2, 3, 4), "kills": 5, "deaths": 6},
+        {"cls": ObjectiveCaptured, "side": Side.AXIS, "allied_score": 2, "axis_score": 3},
+        {"cls": WarmupEnded},
+        {"cls": LogLine, "text": "VOTESYS: Vote [3] completed. Result: X"},
+        {
+            "cls": MatchEnd,
+            "map_name": "Foy",
+            "mode": GameMode.WARFARE,
+            "allied_score": 1,
+            "axis_score": 4,
+        },
+    ]
+    events = []
+    for i, kind in enumerate(kinds):
+        cls = kind.pop("cls")
+        events.append(cls(t=i * SECOND, at=START + i * SECOND, **kind))
+    # The log shows the server's clock, so a line the poll placed later can still come first.
+    a_chat = {"player": a, "channel": ChatChannel.TEAM}
+    events.append(Chat(t=44 * SECOND, at=START + 46 * SECOND, text="late", **a_chat))
+    events.append(Chat(t=45 * SECOND, at=START + 45 * SECOND, text="early", **a_chat))
+    return events
+
+
+def every_event_frames() -> list[Frame]:
+    session = Session("Test server", "foy_warfare", GameMode.WARFARE)
+    crowd = [Player("1", "Anna", Side.ALLIES), Player("2", "Boris", Side.AXIS)]
+    return [Frame.build(0, session, crowd), Frame.build(60 * SECOND, session, crowd)]
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     events = [
-        Kill(t=5 * SECOND, at=1, killer=YATO, victim=NEON, weapon="M1 GARAND"),
-        Chat(t=33 * SECOND, at=2, player=YATO, channel=ChatChannel.TEAM, text="привет <script>"),
-        Kill(
-            t=40 * SECOND, at=3, killer=NEON, victim=YATO, weapon="KARABINER 98K", team_kill=False
+        Kill(t=5 * SECOND, at=START + 5 * SECOND, killer=YATO, victim=NEON, weapon="M1 GARAND"),
+        Chat(
+            t=33 * SECOND,
+            at=START + 33 * SECOND,
+            player=YATO,
+            channel=ChatChannel.TEAM,
+            text="привет <script>",
         ),
-        Chat(t=61 * SECOND, at=4, player=NEON, channel=ChatChannel.UNIT, text="done"),
+        Kill(
+            t=40 * SECOND,
+            at=START + 40 * SECOND,
+            killer=NEON,
+            victim=YATO,
+            weapon="KARABINER 98K",
+            team_kill=False,
+        ),
+        Chat(
+            t=61 * SECOND,
+            at=START + 61 * SECOND,
+            player=NEON,
+            channel=ChatChannel.UNIT,
+            text="done",
+        ),
     ]
     warfare = write("warfare.lcast", warfare_frames(), events)
     write("conquest.lcast", conquest_frames(), [])
+    write("events.lcast", every_event_frames(), every_event())
     field = field_frames()
     write("field.lcast", field, [])
     (OUT / "field_analysis.json").write_text(
@@ -276,7 +369,12 @@ def main() -> None:
     head = '{"k":"head","format":"lcast","version":2,"scale":10}'
     (OUT / "newer.lcast").write_bytes(pack_block([head], 0))
     (OUT / "not_lcast.lcast").write_bytes(b"this is not a recording")
-    for name in ("warfare", "conquest", "cut", "damaged"):
+    for name in ("warfare", "field", "events"):
+        lines = render_log(RecordingReader(OUT / f"{name}.lcast"), UTC)
+        (OUT / f"{name}.log.txt").write_text(
+            "\n".join(lines) + "\n", encoding="utf-8", newline="\n"
+        )
+    for name in ("warfare", "conquest", "cut", "damaged", "events"):
         stream = expected(OUT / f"{name}.lcast")
         (OUT / f"{name}.json").write_text(
             json.dumps(stream, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"

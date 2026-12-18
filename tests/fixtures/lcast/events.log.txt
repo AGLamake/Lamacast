@@ -1,0 +1,27 @@
+-- Exported from a Lamacast recording
+22:13:20 - Tue, Nov 14	KILL                	Anna (Allies/1) -> Boris (Axis/2) with M1 GARAND
+22:13:21 - Tue, Nov 14	TEAM KILL           	Boris (Axis/2) -> Anna (Allies/1) with MG 42
+22:13:22 - Tue, Nov 14	SUICIDE             	Boris (Axis/2)
+22:13:23 - Tue, Nov 14	CHAT[Allies]        	Anna: hello (1)
+22:13:24 - Tue, Nov 14	CHAT[Allies][ABLE]  	Anna: squad (1)
+22:13:25 - Tue, Nov 14	CONNECTED           	Carl (3)
+22:13:26 - Tue, Nov 14	DISCONNECTED        	Carl (3)
+22:13:27 - Tue, Nov 14	TEAM SWITCHED       	Boris (2): Axis -> None
+22:13:28 - Tue, Nov 14	CAMERA ENTERED      	Anna (Allies/1) entered admin cam
+22:13:29 - Tue, Nov 14	CAMERA EXITED       	Anna (Allies/1) exited admin cam
+22:13:30 - Tue, Nov 14	KICK                	Boris has been kicked. [AFK second line]
+22:13:31 - Tue, Nov 14	BAN                 	Carl has been banned. [cheating]
+22:13:32 - Tue, Nov 14	MATCH STARTED       	MATCH START Foy Warfare
+22:13:33 - Tue, Nov 14	ROLE CHANGED        	Anna (Allies/1) changed role: Rifleman -> Medic
+22:13:34 - Tue, Nov 14	UNIT SWITCHED       	Anna (Allies/1): None -> ABLE
+22:13:35 - Tue, Nov 14	UNIT SWITCHED       	Anna (Allies/1): ABLE -> None
+22:13:36 - Tue, Nov 14	UNIT CREATED        	Unit ABLE created on team Allies
+22:13:37 - Tue, Nov 14	UNIT DISBANDED      	Unit BAKER disbanded on team Axis
+22:13:38 - Tue, Nov 14	LEVELUP             	Anna (1) leveled up: 10 -> 11
+22:13:39 - Tue, Nov 14	PLAYER SCORE        	Boris (2): 1 C, 2 O, 3 D, 4 S (KD: 5/6)
+22:13:40 - Tue, Nov 14	OBJECTIVE CAPTURED  	Axis captured an objective: ALLIED (2 - 3) AXIS
+22:13:41 - Tue, Nov 14	WARMUP ENDED        	WARMUP ENDED
+22:13:42 - Tue, Nov 14	LOG                 	VOTESYS: Vote [3] completed. Result: X
+22:13:43 - Tue, Nov 14	MATCH ENDED         	MATCH ENDED `Foy` ALLIED (1 - 4) AXIS
+22:14:05 - Tue, Nov 14	CHAT[Allies]        	Anna: early (1)
+22:14:06 - Tue, Nov 14	CHAT[Allies]        	Anna: late (1)

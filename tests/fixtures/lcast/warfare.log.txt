@@ -1,0 +1,8 @@
+-- Exported from a Lamacast recording
+22:13:25 - Tue, Nov 14	KILL                	Йато (Allies/76561198000000001) -> Neon "the <b>" one (Axis/76561198000000002) with M1 GARAND
+22:13:40 - Tue, Nov 14	PLAYER SCORE        	Игрок 3 (76561198000000003): 10 C, 0 O, 0 D, 19 S (KD: 1/0)
+22:13:45 - Tue, Nov 14	OBJECTIVE CAPTURED  	Allies captured an objective: ALLIED (1 - 2) AXIS
+22:13:53 - Tue, Nov 14	CHAT[Allies]        	Йато: привет <script> (76561198000000001)
+22:14:00 - Tue, Nov 14	KILL                	Neon "the <b>" one (Axis/76561198000000002) -> Йато (Allies/76561198000000001) with KARABINER 98K
+22:14:10 - Tue, Nov 14	OBJECTIVE CAPTURED  	Allies captured an objective: ALLIED (2 - 2) AXIS
+22:14:21 - Tue, Nov 14	CHAT[Axis]          	Neon "the <b>" one: done (76561198000000002)

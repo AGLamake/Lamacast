@@ -234,3 +234,30 @@ describe('replay timeline', () => {
     expect((slider as HTMLInputElement).value).toBe(stopped)
   })
 })
+
+describe('log export', () => {
+  it('gives the text log of the recording as a download, with no request', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch')
+    const urls: Blob[] = []
+    URL.createObjectURL = (blob: Blob | MediaSource) => {
+      urls.push(blob as Blob)
+      return 'blob:log'
+    }
+    URL.revokeObjectURL = () => {}
+    const clicked: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clicked.push(this.download)
+    })
+    renderApp()
+    await choose('warfare.lcast')
+    fireEvent.click(await screen.findByRole('button', { name: 'Download log' }))
+    await waitFor(() => expect(clicked).toEqual(['warfare.log.txt']))
+    const text = await urls[0].text()
+    expect(text.split('\n')[0]).toBe('-- Exported from a Lamacast recording')
+    expect(text).toMatch(/\tKILL {16}\t.*M1 GARAND/)
+    expect(text.endsWith('\n')).toBe(true)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})

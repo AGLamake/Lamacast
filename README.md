@@ -25,13 +25,15 @@ uv run pytest
 uv run ruff check . && uv run mypy
 ```
 
-Record a match from a server you can reach over RCON (reading commands only), and convert
-recordings of the old prototype:
+Record a match from a server you can reach over RCON (reading commands only), convert
+recordings of the old prototype and write the full match log of a recording as a text file
+(the same line format as HLL Log Utilities; the viewer has a "Download log" button too):
 
 ```bash
 export LAMACAST_RCON_PASSWORD=...        # or you will be asked
 uv run lamacast record --host 203.0.113.5 --port 7779
 uv run lamacast convert recordings/ -o converted/
+uv run lamacast export-log match.lcast --utc-offset 3   # times in UTC+3
 ```
 
 ## License

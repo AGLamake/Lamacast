@@ -11,6 +11,7 @@ import { useIcons } from '../map/useIcons'
 import { markersBetween } from './interpolate'
 import { ChatPanel } from '../panels/ChatPanel'
 import { KillFeed } from '../panels/KillFeed'
+import { downloadLog } from '../log/download'
 import { Scoreboard } from '../panels/Scoreboard'
 import { chatOf, killsOf, lastBefore } from '../panels/feed'
 import { scoreMarks, type ScoreMark } from '../replay/marks'
@@ -53,6 +54,7 @@ export function Viewer({ reader, name, onClose }: Props) {
   const [timeline, setTimeline] = useState<SpawnTimeline | null>(null)
   const [visible, setVisible] = useState<Visible>(ALL_VISIBLE)
   const [board, setBoard] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [scores, setScores] = useState<ScoreMark[]>([])
   const requested = useRef(0)
   const applied = useRef(0)
@@ -132,9 +134,21 @@ export function Viewer({ reader, name, onClose }: Props) {
         {!reader.complete && <span className="text-amber-400">{t('file.cutOff')}</span>}
         <button
           type="button"
+          disabled={exporting}
+          title={t('log.hint')}
+          onClick={() => {
+            setExporting(true)
+            void downloadLog(reader, name).finally(() => setExporting(false))
+          }}
+          className="ml-auto rounded border border-line px-3 py-1 hover:border-accent disabled:opacity-50"
+        >
+          {exporting ? t('log.exporting') : t('log.export')}
+        </button>
+        <button
+          type="button"
           aria-pressed={board}
           onClick={() => setBoard((value) => !value)}
-          className="ml-auto rounded border border-line px-3 py-1 hover:border-accent"
+          className="rounded border border-line px-3 py-1 hover:border-accent"
         >
           {board ? t('board.hide') : t('board.show')}
         </button>

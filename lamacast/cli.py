@@ -1,4 +1,4 @@
-"""The `lamacast` command: record a match without a window, convert old recordings."""
+"""The `lamacast` command: record a match without a window, convert and export recordings."""
 
 import argparse
 import asyncio
@@ -8,12 +8,13 @@ import os
 import sys
 from collections.abc import Sequence
 from contextlib import AbstractAsyncContextManager
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 from lamacast.model import MatchEnd
-from lamacast.recording import RecordingReader, RecordingWriter
+from lamacast.recording import RecordingError, RecordingReader, RecordingWriter
 from lamacast.recording.convert import convert_all, expand
+from lamacast.recording.textlog import render_log, timezone_of
 from lamacast.service import BackgroundRecorder, LivePacing, ObservationSession, Update
 from lamacast.sources import RconSource, Source, SourceError
 
@@ -40,6 +41,17 @@ def build_parser() -> argparse.ArgumentParser:
     convert.add_argument(
         "-o", "--out", type=Path, help="folder for the results (default: beside the source)"
     )
+
+    export = commands.add_parser("export-log", help="write the text log of a recording")
+    export.add_argument("recording", type=Path, help="a .lcast file")
+    export.add_argument(
+        "-o", "--out", type=Path, help="the log file (default: beside the recording)"
+    )
+    export.add_argument(
+        "--utc-offset",
+        type=float,
+        help="hours from UTC for the times in the log (default: this computer's time zone)",
+    )
     return parser
 
 
@@ -47,7 +59,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "convert":
         return 1 if convert_all(expand(args.paths), args.out) else 0
+    if args.command == "export-log":
+        return run_export(args)
     return run_record(args)
+
+
+def run_export(args: argparse.Namespace) -> int:
+    try:
+        reader = RecordingReader(args.recording)
+    except (OSError, RecordingError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    tz = (
+        datetime.now().astimezone().tzinfo
+        if args.utc_offset is None
+        else timezone_of(args.utc_offset)
+    )
+    out = args.out or args.recording.with_suffix(".log.txt")
+    lines = list(render_log(reader, tz or UTC))
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    print(f"saved {out}: {len(lines) - 1} lines")
+    return 0
 
 
 def run_record(args: argparse.Namespace) -> int:

@@ -90,5 +90,10 @@
     "teamKills": "team kills: {{count}}",
     "score": "Score {{allies}}–{{axis}}",
     "marks": "Events on the timeline"
+  },
+  "log": {
+    "export": "Download log",
+    "exporting": "Preparing…",
+    "hint": "The full match log as a text file, in your time zone"
   }
 }

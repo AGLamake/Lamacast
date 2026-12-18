@@ -22,7 +22,10 @@ POINT_MODES = {GameMode.WARFARE, GameMode.OFFENSIVE}
 
 
 def derive_events(previous: Frame | None, frame: Frame) -> list[AnyEvent]:
-    """What changed between two frames, placed at the time of the later one."""
+    """What changed between two frames, placed at the time of the later one.
+
+    Players are taken by id so that the order never depends on how a frame lists them.
+    """
     if previous is None:
         return []
     if previous.session.map_name != frame.session.map_name:
@@ -43,7 +46,7 @@ def _ref(player: Player) -> PlayerRef:
 def _players(previous: Frame, frame: Frame) -> list[AnyEvent]:
     events: list[AnyEvent] = []
     earlier = {p.id: p for p in previous.players}
-    for player in frame.players:
+    for player in sorted(frame.players, key=lambda p: p.id):
         before = earlier.get(player.id)
         if before is None:
             continue
@@ -93,5 +96,5 @@ def _scores(players: Iterable[Player], t: int) -> list[AnyEvent]:
     """Players who left or whose match ended: the log prints their score then."""
     return [
         PlayerScore(t=t, player=_ref(p), score=p.score, kills=p.kills, deaths=p.deaths)
-        for p in players
+        for p in sorted(players, key=lambda p: p.id)
     ]

@@ -158,3 +158,31 @@ def test_convert_takes_a_folder(tmp_path: Path, capsys: pytest.CaptureFixture[st
 def test_a_command_is_required() -> None:
     with pytest.raises(SystemExit):
         cli.main([])
+
+
+FIXTURES = Path(__file__).parent / "fixtures" / "lcast"
+
+
+def test_export_log_writes_the_text_log_beside_the_recording(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    recording = tmp_path / "match.lcast"
+    recording.write_bytes((FIXTURES / "warfare.lcast").read_bytes())
+    assert cli.main(["export-log", str(recording), "--utc-offset", "0"]) == 0
+    written = (tmp_path / "match.log.txt").read_text(encoding="utf-8")
+    assert written == (FIXTURES / "warfare.log.txt").read_text(encoding="utf-8")
+    assert "saved" in capsys.readouterr().out
+
+
+def test_export_log_shifts_the_times_to_the_asked_zone(tmp_path: Path) -> None:
+    out = tmp_path / "log.txt"
+    cli.main(["export-log", str(FIXTURES / "warfare.lcast"), "-o", str(out), "--utc-offset", "3"])
+    assert out.read_text(encoding="utf-8").splitlines()[1].startswith("01:13:25 - Wed, Nov 15")
+
+
+def test_export_log_says_so_about_a_file_that_is_not_a_recording(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli.main(["export-log", str(FIXTURES / "not_lcast.lcast")]) == 1
+    assert capsys.readouterr().err.startswith("error:")
+    assert cli.main(["export-log", str(tmp_path / "missing.lcast")]) == 1
