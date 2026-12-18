@@ -6,6 +6,8 @@ import { EVENT_TYPES, type Frame, type Header, type Json, type RecordedEvent } f
 /** The newest format version this reader understands. */
 export const FORMAT_VERSION = 1
 
+const UNPACKED_KEPT = 4
+
 function parseRows(lines: string[]): Json[] {
   const rows: Json[] = []
   for (const line of lines) {
@@ -31,6 +33,8 @@ export class RecordingReader {
     /** False when the recording was cut off before its end row. */
     readonly complete: boolean,
   ) {}
+
+  private readonly unpacked = new Map<number, Frame[]>()
 
   static async open(source: Blob | ArrayBuffer | Uint8Array): Promise<RecordingReader> {
     const file = source instanceof Blob ? source : new Blob([source as BlobPart])
@@ -128,7 +132,17 @@ export class RecordingReader {
     }
   }
 
+  /** The frames of a chunk; the few used last are kept, so playing through one chunk unpacks it once. */
   private async framesOf(index: number): Promise<Frame[]> {
+    const kept = this.unpacked.get(index)
+    if (kept) return kept
+    const frames = await this.unpack(index)
+    this.unpacked.set(index, frames)
+    if (this.unpacked.size > UNPACKED_KEPT) this.unpacked.delete(this.unpacked.keys().next().value!)
+    return frames
+  }
+
+  private async unpack(index: number): Promise<Frame[]> {
     const decoder = new FrameDecoder(this.header.scale)
     const frames: Frame[] = []
     for (const row of await this.rowsOf(index)) {

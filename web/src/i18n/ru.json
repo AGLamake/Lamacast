@@ -81,5 +81,14 @@
     "defense": "Оборона",
     "support": "Поддержка",
     "players": "игроков"
+  },
+  "replay": {
+    "play": "Воспроизвести",
+    "pause": "Пауза",
+    "speed": "Скорость",
+    "kills": "Убийств: {{count}}",
+    "teamKills": "тимкиллов: {{count}}",
+    "score": "Счёт {{allies}}–{{axis}}",
+    "marks": "События на шкале"
   }
 }

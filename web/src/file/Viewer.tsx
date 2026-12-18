@@ -12,8 +12,10 @@ import { markersBetween } from './interpolate'
 import { ChatPanel } from '../panels/ChatPanel'
 import { KillFeed } from '../panels/KillFeed'
 import { Scoreboard } from '../panels/Scoreboard'
-import { clock } from '../panels/clock'
 import { chatOf, killsOf, lastBefore } from '../panels/feed'
+import { scoreMarks, type ScoreMark } from '../replay/marks'
+import { Timeline } from '../replay/Timeline'
+import { usePlayback } from '../replay/usePlayback'
 import { LayerToggles } from './LayerToggles'
 import { sceneOf } from './scene'
 
@@ -36,6 +38,11 @@ async function surrounding(
   return { before, after: before }
 }
 
+/** Whether `time` lies between the two frames, or after the last one when they are the same. */
+function covers({ before, after }: { before: Frame; after: Frame }, time: number): boolean {
+  return time >= before.t && (time < after.t || before === after)
+}
+
 /** An opened recording: the map at the chosen moment and a slider to move through the match. */
 export function Viewer({ reader, name, onClose }: Props) {
   const { t } = useTranslation()
@@ -46,6 +53,9 @@ export function Viewer({ reader, name, onClose }: Props) {
   const [timeline, setTimeline] = useState<SpawnTimeline | null>(null)
   const [visible, setVisible] = useState<Visible>(ALL_VISIBLE)
   const [board, setBoard] = useState(false)
+  const [scores, setScores] = useState<ScoreMark[]>([])
+  const requested = useRef(0)
+  const applied = useRef(0)
   const [events, setEvents] = useState<RecordedEvent[]>([])
   const icons = useIcons()
   const handle = useRef<MapHandle>(null)
@@ -76,12 +86,23 @@ export function Viewer({ reader, name, onClose }: Props) {
 
   useEffect(() => {
     let current = true
-    void surrounding(reader, time).then((value) => current && setFrames(value))
+    void scoreMarks(reader.frames()).then((value) => current && setScores(value))
     return () => {
       current = false
     }
-  }, [reader, time])
+  }, [reader])
 
+  useEffect(() => {
+    if (frames && covers(frames, time)) return
+    const id = ++requested.current
+    void surrounding(reader, time).then((value) => {
+      if (id < applied.current) return
+      applied.current = id
+      setFrames(value)
+    })
+  }, [reader, time, frames])
+
+  const playback = usePlayback(duration, time, setTime)
   const kills = useMemo(() => killsOf(events), [events])
   const chat = useMemo(() => chatOf(events), [events])
   const frame = frames?.before ?? null
@@ -136,20 +157,17 @@ export function Viewer({ reader, name, onClose }: Props) {
           <ChatPanel lines={lastBefore(chat, time, FEED_LINES)} />
         </aside>
       </div>
-      <label className="flex items-center gap-3 text-sm">
-        <span className="tabular-nums">{clock(time)}</span>
-        <input
-          type="range"
-          aria-label={t('file.time')}
-          min={0}
-          max={duration}
-          step={1000}
-          value={time}
-          onChange={(event) => setTime(Number(event.target.value))}
-          className="flex-1 accent-accent"
-        />
-        <span className="tabular-nums text-slate-400">{clock(duration)}</span>
-      </label>
+      <Timeline
+        duration={duration}
+        time={time}
+        kills={kills}
+        scores={scores}
+        playing={playback.playing}
+        speed={playback.speed}
+        onSeek={setTime}
+        onToggle={playback.toggle}
+        onSpeed={playback.setSpeed}
+      />
     </div>
   )
 }

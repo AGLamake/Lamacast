@@ -81,5 +81,14 @@
     "defense": "Defense",
     "support": "Support",
     "players": "players"
+  },
+  "replay": {
+    "play": "Play",
+    "pause": "Pause",
+    "speed": "Speed",
+    "kills": "Kills: {{count}}",
+    "teamKills": "team kills: {{count}}",
+    "score": "Score {{allies}}–{{axis}}",
+    "marks": "Events on the timeline"
   }
 }

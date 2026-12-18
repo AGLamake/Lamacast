@@ -168,3 +168,69 @@ describe('scoreboard', () => {
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Allies' })).toBeNull())
   })
 })
+
+describe('replay timeline', () => {
+  it('has marks for the kills and the score changes, and a click on one goes there', async () => {
+    renderApp()
+    await choose('warfare.lcast')
+    const slider = await screen.findByRole('slider', { name: 'Time in the match' })
+    await waitFor(() => expect(slider).toHaveAttribute('max', '61000'))
+    const marks = within(await screen.findByRole('group', { name: 'Events on the timeline' }))
+    fireEvent.click(await marks.findByRole('button', { name: '0:00:05 · Kills: 1' }))
+    expect(slider).toHaveValue('5000')
+    fireEvent.click(await marks.findByRole('button', { name: '0:00:25 · Score 1–2' }))
+    expect(slider).toHaveValue('25000')
+  })
+
+  it('plays on its own at the chosen speed, stops at the end and plays again from the start', async () => {
+    renderApp()
+    await choose('warfare.lcast')
+    const slider = (await screen.findByRole('slider', {
+      name: 'Time in the match',
+    })) as HTMLInputElement
+    await waitFor(() => expect(slider).toHaveAttribute('max', '61000'))
+
+    let now = 0
+    let next = 0
+    const queued = new Map<number, FrameRequestCallback>()
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      queued.set(++next, callback)
+      return next
+    })
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => queued.delete(id))
+    const frame = async (ms: number) => {
+      now += ms
+      const due = [...queued.values()]
+      queued.clear()
+      await act(async () => due.forEach((callback) => callback(now)))
+    }
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Speed' }), { target: { value: '32' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    await frame(0)
+    for (let i = 0; i < 4; i++) await frame(250)
+    expect(Number(slider.value)).toBeGreaterThanOrEqual(32_000)
+    for (let i = 0; i < 6; i++) await frame(250)
+    expect(slider.value).toBe('61000')
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    await frame(0)
+    await frame(100)
+    expect(Number(slider.value)).toBeLessThan(10_000)
+    vi.unstubAllGlobals()
+  })
+
+  it('pauses where it is', async () => {
+    renderApp()
+    await choose('warfare.lcast')
+    const slider = await screen.findByRole('slider', { name: 'Time in the match' })
+    await waitFor(() => expect(slider).toHaveAttribute('max', '61000'))
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause' }))
+    const stopped = (slider as HTMLInputElement).value
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect((slider as HTMLInputElement).value).toBe(stopped)
+  })
+})
