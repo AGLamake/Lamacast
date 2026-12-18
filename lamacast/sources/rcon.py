@@ -10,9 +10,10 @@ from typing import Any, Self
 from hllrcon.exceptions import RconCommandError, RconError
 
 from lamacast.catalog import Catalog, load_catalog
-from lamacast.model import Frame
+from lamacast.model import AnyEvent, Frame
 from lamacast.sources.errors import SourceAuthError, SourceError
 from lamacast.sources.guard import ReadOnlyRcon
+from lamacast.sources.log_poll import LogPoller
 from lamacast.sources.rcon_parse import parse_players, parse_session
 
 UNAUTHORIZED = 401
@@ -29,6 +30,7 @@ class RconSource:
         *,
         clock: Callable[[], float] = time.monotonic,
         catalog: Catalog | None = None,
+        log_poller: LogPoller | None = None,
     ) -> None:
         self.host = host
         self.port = port
@@ -36,6 +38,7 @@ class RconSource:
         self._clock = clock
         self._catalog = catalog or load_catalog()
         self._started: float | None = None
+        self._log = log_poller or LogPoller()
         self._busy = asyncio.Lock()
 
     def __repr__(self) -> str:
@@ -65,32 +68,48 @@ class RconSource:
         self._rcon.disconnect()
 
     async def read_frame(self) -> Frame:
-        """Ask for the session and the players and combine them; `t` counts from the first frame."""
+        """Ask for the session and the players and combine them; `t` counts from the first read."""
         async with self._busy:
             # Session first: it says which faction is which side.
             session = await self._ask("session")
             players = await self._ask("players")
-        now = self._clock()
-        self._started = now if self._started is None else self._started
         return Frame.build(
-            t=round((now - self._started) * 1000),
+            t=self._elapsed_ms(self._clock()),
             session=parse_session(session),
             players=parse_players(players, session, self._catalog),
         )
 
+    async def read_events(self) -> list[AnyEvent]:
+        """New admin log events since the last call, each one delivered once, oldest first."""
+        async with self._busy:
+            now = self._clock()
+            body = {"LogBackTrackTime": self._log.window(now), "Filters": ""}
+            answer = await self._execute("GetAdminLog", body, "the log")
+        entries = answer.get("entries")
+        return self._log.accept(
+            entries if isinstance(entries, list) else [], now, self._elapsed_ms(now)
+        )
+
+    def _elapsed_ms(self, now: float) -> int:
+        """Recording clock: frames and events share it, starting at the first read."""
+        self._started = now if self._started is None else self._started
+        return round((now - self._started) * 1000)
+
     async def _ask(self, section: str) -> dict[str, Any]:
-        body = {"Name": section, "Value": ""}
+        return await self._execute("GetServerInformation", {"Name": section, "Value": ""}, section)
+
+    async def _execute(self, command: str, body: dict[str, Any], what: str) -> dict[str, Any]:
         try:
-            answer = await self._rcon.execute("GetServerInformation", 2, body)
+            answer = await self._rcon.execute(command, 2, body)
             data = json.loads(answer)
         except RconCommandError as error:
             raise _command_error(error) from None
         except (RconError, OSError, TimeoutError) as error:
-            raise SourceError(f"lost the server during {section}: {type(error).__name__}") from None
+            raise SourceError(f"lost the server during {what}: {type(error).__name__}") from None
         except json.JSONDecodeError:
-            raise SourceError(f"the server sent a broken {section} answer") from None
+            raise SourceError(f"the server sent a broken answer for {what}") from None
         if not isinstance(data, dict):
-            raise SourceError(f"the server sent an unexpected {section} answer")
+            raise SourceError(f"the server sent an unexpected answer for {what}")
         return data
 
 

@@ -197,3 +197,40 @@ def test_conquest_session_carries_morale(fake_rcon: FakeRconServer) -> None:
 def test_game_mode_names(fake_rcon: FakeRconServer, raw: str, mode: GameMode) -> None:
     fake_rcon.session["gameMode"] = raw
     assert run(lambda s: s.read_frame(), source_for(fake_rcon)).session.mode is mode
+
+
+def test_events_are_read_once_across_polls(fake_rcon: FakeRconServer) -> None:
+    async def poll_three_times(source: RconSource) -> list[int]:
+        first = await source.read_events()
+        again = await source.read_events()
+        fake_rcon.admin_log["entries"].append(
+            {
+                "timestamp": "2026-01-18T13:53:10",
+                "message": "[100 ms (1768744440)] CONNECTED Player 99 (76561198000000099)",
+            }
+        )
+        new = await source.read_events()
+        return [len(first), len(again), len(new)]
+
+    assert run(poll_three_times, source_for(fake_rcon)) == [4, 0, 1]
+
+
+def test_log_window_grows_with_the_time_since_the_last_poll(fake_rcon: FakeRconServer) -> None:
+    ticks = iter([0.0, 30.0])
+
+    async def two_polls(source: RconSource) -> None:
+        await source.read_events()
+        await source.read_events()
+
+    run(two_polls, source_for(fake_rcon, clock=lambda: next(ticks)))
+    spans = [body["LogBackTrackTime"] for name, body in fake_rcon.commands if name == "GetAdminLog"]
+    assert spans == [10, 40]
+
+
+def test_unrecognised_log_lines_do_not_break_the_source(fake_rcon: FakeRconServer) -> None:
+    fake_rcon.admin_log["entries"].insert(
+        0,
+        {"timestamp": "x", "message": "[1 ms (1768744429)] VOTESYS: Vote [3] completed. Result: X"},
+    )
+    events = run(lambda s: s.read_events(), source_for(fake_rcon))
+    assert len(events) == 4
