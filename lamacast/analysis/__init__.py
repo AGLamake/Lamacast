@@ -8,6 +8,7 @@ from lamacast.analysis.capture import (
     offensive_state,
     warfare_state,
 )
+from lamacast.analysis.interpolate import interpolate_position, positions_at
 from lamacast.analysis.sides import (
     allies_at_low_end,
     consensus_low_end,
@@ -23,6 +24,7 @@ from lamacast.analysis.spawns import (
     SpawnTracker,
     build_spawn_timeline,
 )
+from lamacast.analysis.stats import Stats, side_stats, squad_stats, stats_of
 from lamacast.analysis.vehicles import Vehicle, VehicleKind, detect_vehicles, players_inside
 from lamacast.analysis.zones import (
     Presence,
@@ -41,6 +43,7 @@ __all__ = [
     "SpawnPoint",
     "SpawnTimeline",
     "SpawnTracker",
+    "Stats",
     "Vehicle",
     "VehicleKind",
     "allies_at_low_end",
@@ -54,11 +57,16 @@ __all__ = [
     "fixed_state",
     "holder_by_presence",
     "in_zone",
+    "interpolate_position",
     "is_vertical",
     "offensive_state",
     "players_inside",
+    "positions_at",
     "presence_at",
     "presence_over",
     "side_at_low_end",
+    "side_stats",
+    "squad_stats",
+    "stats_of",
     "warfare_state",
 ]
