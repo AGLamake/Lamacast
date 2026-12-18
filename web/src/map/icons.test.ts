@@ -23,3 +23,9 @@ describe('role icons', () => {
     expect(roleIcon('')).toBeNull()
   })
 })
+
+describe('spawn icons', () => {
+  it('has the garrison and the outpost, as the game draws them', () => {
+    expect(iconNames()).toEqual(expect.arrayContaining(['garrison', 'outpost']))
+  })
+})

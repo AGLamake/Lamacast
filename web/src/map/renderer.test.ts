@@ -101,7 +101,7 @@ describe('drawMap', () => {
   })
 
   describe('players', () => {
-    const icons = { get: () => ({}) as CanvasImageSource }
+    const icons = { get: () => ({}) as CanvasImageSource, tinted: () => null }
     const markers = [marker({ id: '1', name: 'Anna', role: 'Medic', unit: 'BAKER' })]
     const near = zoomAt(centeredCamera(viewport), viewport, 500, 500, 10)
     const far = centeredCamera(viewport)
@@ -117,7 +117,12 @@ describe('drawMap', () => {
 
     it('draws a dot while the icons are still loading, and for an unknown role', () => {
       const loading = new RecordingCtx()
-      drawMap(loading, viewport, near, scene({ markers, icons: { get: () => null } }))
+      drawMap(
+        loading,
+        viewport,
+        near,
+        scene({ markers, icons: { get: () => null, tinted: () => null } }),
+      )
       expect(loading.images).toHaveLength(0)
       expect(loading.arcs).toHaveLength(1)
       const unknown = new RecordingCtx()
@@ -140,7 +145,8 @@ describe('drawMap', () => {
   })
 
   describe('spawn points and vehicles', () => {
-    const icons = { get: () => ({}) as CanvasImageSource }
+    const image = {} as CanvasImageSource
+    const icons = { get: () => image, tinted: () => image }
     const spawn = (kind: 'garrison' | 'outpost', x: number) => ({
       x,
       y: 0,
@@ -163,11 +169,27 @@ describe('drawMap', () => {
       icons,
     })
 
-    it('draws a badge for each garrison, outpost and vehicle', () => {
+    it('draws an icon with an outline for each garrison and outpost, and a badge for a vehicle', () => {
       const ctx = new RecordingCtx()
       drawMap(ctx, viewport, centeredCamera(viewport), things)
-      expect(ctx.rects.filter((r) => r.w === 18)).toHaveLength(3)
-      expect(ctx.images).toHaveLength(3)
+      expect(ctx.rects.filter((r) => r.w === 18)).toHaveLength(1)
+      expect(ctx.images).toHaveLength(5)
+    })
+
+    it('paints each spawn in the colour of its side, on a dark outline', () => {
+      const painted: string[] = []
+      const tinted = (icon: string, color: string) => {
+        painted.push(`${icon} ${color}`)
+        return image
+      }
+      const ctx = new RecordingCtx()
+      drawMap(ctx, viewport, centeredCamera(viewport), {
+        ...things,
+        spawns: [spawn('garrison', 0)],
+        vehicles: [],
+        icons: { get: () => image, tinted },
+      })
+      expect(painted).toEqual(['garrison #0b1220', 'garrison #4da3ff'])
     })
 
     it('hides each kind on its own', () => {
@@ -175,11 +197,11 @@ describe('drawMap', () => {
         const ctx = new RecordingCtx()
         const visible = { ...things.visible, ...over }
         drawMap(ctx, viewport, centeredCamera(viewport), { ...things, visible })
-        return ctx.rects.filter((r) => r.w === 18).length
+        return ctx.images.length
       }
-      expect(count({ garrisons: false })).toBe(2)
-      expect(count({ outposts: false })).toBe(2)
-      expect(count({ vehicles: false })).toBe(2)
+      expect(count({ garrisons: false })).toBe(3)
+      expect(count({ outposts: false })).toBe(3)
+      expect(count({ vehicles: false })).toBe(4)
       expect(count({ garrisons: false, outposts: false, vehicles: false })).toBe(0)
     })
 
@@ -195,10 +217,10 @@ describe('drawMap', () => {
       expect(none.arcs).toHaveLength(0)
     })
 
-    it('draws the badges without icons while they load', () => {
+    it('draws only the vehicle badge, and no spawns, while the icons load', () => {
       const ctx = new RecordingCtx()
       drawMap(ctx, viewport, centeredCamera(viewport), { ...things, icons: null })
-      expect(ctx.rects.filter((r) => r.w === 18)).toHaveLength(3)
+      expect(ctx.rects.filter((r) => r.w === 18)).toHaveLength(1)
       expect(ctx.images).toHaveLength(0)
     })
   })

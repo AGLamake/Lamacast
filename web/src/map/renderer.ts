@@ -205,11 +205,23 @@ const VEHICLE_ICON: Record<VehicleKind, string> = {
   transport: 'infantry',
 }
 
-/** Garrisons and outposts: a square in the side's colour with a house or a flag inside. */
+const SPAWN_SIZE = 22
+const OUTLINE = '#0b1220'
+
+/** Garrisons (a ring with a dot) and outposts (a triangle in a triangle), as the game draws them. */
 function drawSpawns(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
   for (const spawn of scene.spawns) {
     if (spawn.kind === 'garrison' ? !scene.visible.garrisons : !scene.visible.outposts) continue
-    badge(ctx, viewport, camera, scene, spawn, spawn.kind)
+    const [x, y] = toScreen(camera, viewport, spawn.x, spawn.y)
+    if (x < -SPAWN_SIZE || y < -SPAWN_SIZE) continue
+    if (x > viewport.width + SPAWN_SIZE || y > viewport.height + SPAWN_SIZE) continue
+    const outline = scene.icons?.tinted(spawn.kind, OUTLINE)
+    const icon = scene.icons?.tinted(spawn.kind, SIDE_COLOR[spawn.side])
+    if (outline) {
+      const size = SPAWN_SIZE + 6
+      ctx.drawImage(outline, x - size / 2, y - size / 2, size, size)
+    }
+    if (icon) ctx.drawImage(icon, x - SPAWN_SIZE / 2, y - SPAWN_SIZE / 2, SPAWN_SIZE, SPAWN_SIZE)
   }
 }
 
