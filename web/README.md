@@ -37,3 +37,10 @@ The page opens a `.lcast` file in two ways:
   no referrer). The host has to allow cross-origin requests.
 
 `?demo` shows the demo map with moving players instead.
+
+## Publishing
+
+The workflow `.github/workflows/pages.yml` builds the page on every push to `main` and
+publishes it to GitHub Pages under `/<repository>/`. Pages has to be switched on once in the
+repository settings (Pages, source: GitHub Actions), and the job is skipped while the
+repository is private. The tactical map pictures are not part of the build yet.
