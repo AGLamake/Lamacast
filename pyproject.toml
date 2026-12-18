@@ -27,7 +27,7 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["prototype", "tests/fixtures"]
+extend-exclude = ["prototype", "tests/fixtures", "tools/rcon_collector"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RUF", "PT", "N"]
