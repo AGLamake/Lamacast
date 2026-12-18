@@ -1,0 +1,20 @@
+{
+ "entries": [
+  {
+   "timestamp": "2026-01-18T13:53:00",
+   "message": "[1.01 sec (1768744430)] KILL: Player 1(Allies/76561198000000001) -> Player 9(Axis/76561198000000009) with BROWNING M1919"
+  },
+  {
+   "timestamp": "2026-01-18T13:53:00",
+   "message": "[51 ms (1768744433)] KILL: Player 37(Axis/76561198000000037) -> Player 35(Allies/76561198000000035) with COAXIAL MG34 [Sd.Kfz.161 Panzer IV]"
+  },
+  {
+   "timestamp": "2026-01-18T13:53:00",
+   "message": "[355 ms (1768744434)] KILL: Player 33(Axis/76561198000000033) -> Player 6(Allies/76561198000000006) with GEWEHR 43"
+  },
+  {
+   "timestamp": "2026-01-18T13:53:00",
+   "message": "[247 ms (1768744434)] KILL: Player 11(Allies/76561198000000011) -> Player 7(Axis/76561198000000007) with BAZOOKA"
+  }
+ ]
+}

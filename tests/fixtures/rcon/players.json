@@ -1,0 +1,376 @@
+{
+ "players": [
+  {
+   "name": "Player 1",
+   "clanTag": "",
+   "iD": "76561198000000001",
+   "platform": "steam",
+   "eosId": "00000000000000000000000000000000",
+   "level": 141,
+   "team": 1,
+   "role": 6,
+   "platoon": "HOW",
+   "platoonIndex": 0,
+   "loadout": "Standard Issue",
+   "stats": {
+    "deaths": 3,
+    "infantryKills": 2,
+    "vehicleKills": 0,
+    "teamKills": 0,
+    "vehiclesDestroyed": 0
+   },
+   "scoreData": {
+    "cOMBAT": 32,
+    "offense": 120,
+    "defense": 120,
+    "support": 5
+   },
+   "worldPosition": {
+    "x": 20024.482421875,
+    "y": -38452.234375,
+    "z": -149.1265106201172
+   }
+  },
+  {
+   "name": "Player 2",
+   "clanTag": "",
+   "iD": "76561198000000002",
+   "platform": "steam",
+   "eosId": "00000000000000000000000000000000",
+   "level": 45,
+   "team": 0,
+   "role": 9,
+   "platoon": "FOX",
+   "platoonIndex": 0,
+   "loadout": "Point Man",
+   "stats": {
+    "deaths": 7,
+    "infantryKills": 2,
+    "vehicleKills": 0,
+    "teamKills": 0,
+    "vehiclesDestroyed": 0
+   },
+   "scoreData": {
+    "cOMBAT": 17,
+    "offense": 0,
+    "defense": 240,
+    "support": 215
+   },
+   "worldPosition": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "name": "Player 3",
+   "clanTag": "",
+   "iD": "76561198000000003",
+   "platform": "steam",
+   "eosId": "00000000000000000000000000000000",
+   "level": 404,
+   "team": 1,
+   "role": 9,
+   "platoon": "HOW",
+   "platoonIndex": 0,
+   "loadout": "Standard Issue",
+   "stats": {
+    "deaths": 6,
+    "infantryKills": 4,
+    "vehicleKills": 0,
+    "teamKills": 0,
+    "vehiclesDestroyed": 0
+   },
+   "scoreData": {
+    "cOMBAT": 82,
+    "offense": 140,
+    "defense": 60,
+    "support": 195
+   },
+   "worldPosition": {
+    "x": 13483.9951171875,
+    "y": -37392.171875,
+    "z": -164.5997772216797
+   }
+  },
+  {
+   "name": "Player 4",
+   "clanTag": "",
+   "iD": "76561198000000004",
+   "platform": "steam",
+   "eosId": "00000000000000000000000000000000",
+   "level": 103,
+   "team": 1,
+   "role": 12,
+   "platoon": "JIG",
+   "platoonIndex": 0,
+   "loadout": "Standard Issue",
+   "stats": {
+    "deaths": 0,
+    "infantryKills": 12,
+    "vehicleKills": 0,
+    "teamKills": 0,
+    "vehiclesDestroyed": 0
+   },
+   "scoreData": {
+    "cOMBAT": 39,
+    "offense": 80,
+    "defense": 200,
+    "support": 0
+   },
+   "worldPosition": {
+    "x": 53507.02734375,
+    "y": -39651.18359375,
+    "z": -781.0770263671875
+   }
+  },
+  {
+   "name": "Player 5",
+   "clanTag": "",
+   "iD": "76561198000000005",
+   "platform": "steam",
+   "eosId": "00000000000000000000000000000000",
+   "level": 126,
+   "team": 1,
+   "role": 6,
+   "platoon": "GEORGE",
+   "platoonIndex": 0,
+   "loadout": "Standard Issue",
+   "stats": {
+    "deaths": 5,
+    "infantryKills": 2,
+    "vehicleKills": 0,
+    "teamKills": 0,
+    "vehiclesDestroyed": 0
+   },
+   "scoreData": {
+    "cOMBAT": 21,
+    "offense": 100,
+    "defense": 140,
+    "support": 0
+   },
+   "worldPosition": {
+    "x": 15026.04296875,
+    "y": -35876.92578125,
+    "z": 157.97747802734375
+   }
+  },
+  {
+   "name": "Player 6",
+   "clanTag": "",
+   "iD": "76561198000000006",
+   "platform": "steam",
+   "eosId": "00000000000000000000000000000000",
+   "level": 88,
+   "team": 1,
+   "role": 10,
+   "platoon": "DOG",
+   "platoonIndex": 0,
+   "loadout": "Veteran",
+   "stats": {
+    "deaths": 2,
+    "infantryKills": 8,
+    "vehicleKills": 0,
+    "teamKills": 0,
+    "vehiclesDestroyed": 0
+   },
+   "scoreData": {
+    "cOMBAT": 60,
+    "offense": 240,
+    "defense": 60,
+    "support": 146
+   },
+   "worldPosition": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "name": "Player 7",
+   "clanTag": "",
+   "iD": "76561198000000007",
+   "platform": "steam",
+   "eosId": "00000000000000000000000000000000",
+   "level": 62,
+   "team": 0,
+   "role": 9,
+   "platoon": "NEGAT",
+   "platoonIndex": 0,
+   "loadout": "Standard Issue",
+   "stats": {
+    "deaths": 4,
+    "infantryKills": 6,
+    "vehicleKills": 0,
+    "teamKills": 0,
+    "vehiclesDestroyed": 0
+   },
+   "scoreData": {
+    "cOMBAT": 75,
+    "offense": 80,
+    "defense": 180,
+    "support": 115
+   },
+   "worldPosition": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "name": "Player 8",
+   "clanTag": "",
+   "iD": "76561198000000008",
+   "platform": "steam",
+   "eosId": "00000000000000000000000000000000",
+   "level": 87,
+   "team": 0,
+   "role": 9,
+   "platoon": "CHARLIE",
+   "platoonIndex": 0,
+   "loadout": "Standard Issue",
+   "stats": {
+    "deaths": 5,
+    "infantryKills": 2,
+    "vehicleKills": 0,
+    "teamKills": 0,
+    "vehiclesDestroyed": 0
+   },
+   "scoreData": {
+    "cOMBAT": 65,
+    "offense": 0,
+    "defense": 240,
+    "support": 130
+   },
+   "worldPosition": {
+    "x": 44221.5234375,
+    "y": -42882.15625,
+    "z": -575.6588745117188
+   }
+  },
+  {
+   "name": "Player 9",
+   "clanTag": "",
+   "iD": "76561198000000009",
+   "platform": "steam",
+   "eosId": "00000000000000000000000000000000",
+   "level": 99,
+   "team": 0,
+   "role": 7,
+   "platoon": "HOW",
+   "platoonIndex": 0,
+   "loadout": "Standard Issue",
+   "stats": {
+    "deaths": 6,
+    "infantryKills": 0,
+    "vehicleKills": 0,
+    "teamKills": 0,
+    "vehiclesDestroyed": 0
+   },
+   "scoreData": {
+    "cOMBAT": 8,
+    "offense": 0,
+    "defense": 260,
+    "support": 95
+   },
+   "worldPosition": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   }
+  },
+  {
+   "name": "Player 10",
+   "clanTag": "",
+   "iD": "76561198000000010",
+   "platform": "steam",
+   "eosId": "00000000000000000000000000000000",
+   "level": 115,
+   "team": 1,
+   "role": 4,
+   "platoon": "DOG",
+   "platoonIndex": 0,
+   "loadout": "Standard Issue",
+   "stats": {
+    "deaths": 3,
+    "infantryKills": 1,
+    "vehicleKills": 0,
+    "teamKills": 0,
+    "vehiclesDestroyed": 0
+   },
+   "scoreData": {
+    "cOMBAT": 610,
+    "offense": 240,
+    "defense": 60,
+    "support": 60
+   },
+   "worldPosition": {
+    "x": -20139.921875,
+    "y": -75582.2265625,
+    "z": -1315.56982421875
+   }
+  },
+  {
+   "name": "Player 11",
+   "clanTag": "",
+   "iD": "76561198000000011",
+   "platform": "steam",
+   "eosId": "00000000000000000000000000000000",
+   "level": 277,
+   "team": 1,
+   "role": 7,
+   "platoon": "GEORGE",
+   "platoonIndex": 0,
+   "loadout": "Standard Issue",
+   "stats": {
+    "deaths": 3,
+    "infantryKills": 11,
+    "vehicleKills": 0,
+    "teamKills": 0,
+    "vehiclesDestroyed": 0
+   },
+   "scoreData": {
+    "cOMBAT": 103,
+    "offense": 0,
+    "defense": 240,
+    "support": 20
+   },
+   "worldPosition": {
+    "x": 44203.60546875,
+    "y": -7535.1123046875,
+    "z": -769.4924926757812
+   }
+  },
+  {
+   "name": "Player 12",
+   "clanTag": "",
+   "iD": "76561198000000012",
+   "platform": "steam",
+   "eosId": "00000000000000000000000000000000",
+   "level": 22,
+   "team": 1,
+   "role": 9,
+   "platoon": "CHARLIE",
+   "platoonIndex": 0,
+   "loadout": "Standard Issue",
+   "stats": {
+    "deaths": 5,
+    "infantryKills": 12,
+    "vehicleKills": 0,
+    "teamKills": 0,
+    "vehiclesDestroyed": 0
+   },
+   "scoreData": {
+    "cOMBAT": 267,
+    "offense": 200,
+    "defense": 60,
+    "support": 180
+   },
+   "worldPosition": {
+    "x": 46786.66796875,
+    "y": -42561.95703125,
+    "z": -892.926513671875
+   }
+  }
+ ]
+}

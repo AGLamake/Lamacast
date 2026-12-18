@@ -1,0 +1,23 @@
+{
+ "serverName": "Test server",
+ "mapName": "FOY",
+ "mapId": "foy_warfare",
+ "gameMode": "Warfare",
+ "remainingMatchTime": 4200,
+ "matchTime": 1200,
+ "alliedScore": 3,
+ "axisScore": 2,
+ "playerCount": 95,
+ "alliedPlayerCount": 48,
+ "axisPlayerCount": 47,
+ "maxPlayerCount": 100,
+ "queueCount": 0,
+ "maxQueueCount": 6,
+ "vipQueueCount": 0,
+ "maxVipQueueCount": 2,
+ "alliedFaction": 1,
+ "axisFaction": 0,
+ "alliedMorale": 0,
+ "axisMorale": 0,
+ "initialMorale": 1250
+}
