@@ -5,7 +5,7 @@ growing coordinate, each with capture points. What differs is how the score maps
 
 - Warfare: the score of each side is the number of rows it holds, counted from its own edge.
 - Offensive: the same map, but one side attacks and takes rows one by one from its own edge.
-  What the server puts in the score here is not confirmed (R11), so the attacker's score is
+  What the server puts in the score here is not confirmed, so the attacker's score is
   taken as the number of rows it has captured.
 - Skirmish: one point, nothing moves.
 - Conquest: five points, all fought over at once; the score is replaced by morale.
