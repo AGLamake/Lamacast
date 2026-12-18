@@ -1,0 +1,43 @@
+import type { Ctx } from './renderer'
+
+/** A drawing context that only writes down what it was asked to draw. */
+export class RecordingCtx implements Ctx {
+  fillStyle: string | CanvasGradient | CanvasPattern = ''
+  strokeStyle: string | CanvasGradient | CanvasPattern = ''
+  lineWidth = 1
+  font = ''
+  textBaseline: CanvasTextBaseline = 'alphabetic'
+  globalAlpha = 1
+  arcs: { x: number; y: number; r: number }[] = []
+  texts: string[] = []
+  images: { x: number; y: number; w: number; h: number }[] = []
+  lines = 0
+  clears = 0
+
+  save(): void {}
+  restore(): void {}
+  clearRect(): void {
+    this.clears++
+  }
+  fillRect(): void {}
+  beginPath(): void {}
+  moveTo(): void {}
+  lineTo(): void {
+    this.lines++
+  }
+  arc(x: number, y: number, r: number): void {
+    this.arcs.push({ x, y, r })
+  }
+  stroke(): void {}
+  fill(): void {}
+  drawImage(_image: CanvasImageSource, x: number, y: number, w: number, h: number): void {
+    this.images.push({ x, y, w, h })
+  }
+  fillText(text: string): void {
+    this.texts.push(text)
+  }
+  strokeText(): void {}
+}
+
+/** The recording context each test canvas was given. */
+export const canvases = new WeakMap<HTMLCanvasElement, RecordingCtx>()

@@ -8,5 +8,22 @@
     "label": "Язык",
     "en": "English",
     "ru": "Русский"
+  },
+  "map": {
+    "zoomIn": "Приблизить",
+    "zoomOut": "Отдалить",
+    "center": "Центрировать карту"
+  },
+  "demo": {
+    "layer": "Слой карты",
+    "players": "Игроки",
+    "modes": {
+      "warfare": "Warfare",
+      "offensive": "Offensive",
+      "skirmish": "Skirmish",
+      "conquest": "Conquest"
+    },
+    "frame": "кадр, мс",
+    "mode": "Режим"
   }
 }

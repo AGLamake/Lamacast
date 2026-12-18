@@ -1,0 +1,172 @@
+import { objectivesOf } from '../catalog'
+import { type Camera, type Viewport, WORLD_LIMIT, toScreen, zoomLevel } from './camera'
+import type { Scene, Side } from './scene'
+
+/** The part of CanvasRenderingContext2D the map uses; tests give a recording stand-in. */
+export interface Ctx {
+  fillStyle: string | CanvasGradient | CanvasPattern
+  strokeStyle: string | CanvasGradient | CanvasPattern
+  lineWidth: number
+  font: string
+  textBaseline: CanvasTextBaseline
+  globalAlpha: number
+  save(): void
+  restore(): void
+  clearRect(x: number, y: number, w: number, h: number): void
+  fillRect(x: number, y: number, w: number, h: number): void
+  beginPath(): void
+  moveTo(x: number, y: number): void
+  lineTo(x: number, y: number): void
+  arc(x: number, y: number, r: number, from: number, to: number): void
+  stroke(): void
+  fill(): void
+  drawImage(image: CanvasImageSource, x: number, y: number, w: number, h: number): void
+  fillText(text: string, x: number, y: number): void
+  strokeText(text: string, x: number, y: number): void
+}
+
+const CELLS = 10
+const SUB_CELLS = 3
+const SIDE_COLOR: Record<Side, string> = { allies: '#4da3ff', axis: '#ff6a5c', none: '#aaaaaa' }
+const LABEL_ZOOM = 1.6
+const MARKER_RADIUS = 5
+
+/** Draw one frame. Everything is computed from the camera, nothing is kept between frames. */
+export function drawMap(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
+  ctx.clearRect(0, 0, viewport.width, viewport.height)
+  drawImageLayer(ctx, viewport, camera, scene)
+  drawGrid(ctx, viewport, camera, scene)
+  drawPoints(ctx, viewport, camera, scene)
+  drawMarkers(ctx, viewport, camera, scene)
+}
+
+function drawImageLayer(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
+  const [left, top] = toScreen(camera, viewport, -WORLD_LIMIT, -WORLD_LIMIT)
+  const size = 2 * WORLD_LIMIT * camera.scale
+  if (scene.image) {
+    ctx.drawImage(scene.image, left, top, size, size)
+  } else {
+    ctx.fillStyle = '#1b212a'
+    ctx.fillRect(left, top, size, size)
+  }
+}
+
+/** The playable band: ten columns by six rows of cells, with a 3 by 3 grid inside each. */
+function drawGrid(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
+  const vertical = scene.orientation === 'vertical'
+  const [columns, rows] = vertical ? [2, 8] : [0, 10]
+  const [fromRow, toRow] = vertical ? [0, 10] : [2, 8]
+  const cell = (2 * WORLD_LIMIT) / CELLS
+  const at = (column: number, row: number) =>
+    toScreen(camera, viewport, -WORLD_LIMIT + column * cell, -WORLD_LIMIT + row * cell)
+
+  ctx.save()
+  ctx.beginPath()
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)'
+  ctx.lineWidth = 2
+  for (let column = columns; column <= rows; column++) {
+    const [x, y1] = at(column, fromRow)
+    const [, y2] = at(column, toRow)
+    ctx.moveTo(x, y1)
+    ctx.lineTo(x, y2)
+  }
+  for (let row = fromRow; row <= toRow; row++) {
+    const [x1, y] = at(columns, row)
+    const [x2] = at(rows, row)
+    ctx.moveTo(x1, y)
+    ctx.lineTo(x2, y)
+  }
+  ctx.stroke()
+
+  ctx.beginPath()
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)'
+  ctx.lineWidth = 1
+  for (let column = columns; column < rows; column++) {
+    for (let row = fromRow; row < toRow; row++) {
+      for (let k = 1; k < SUB_CELLS; k++) {
+        const [x, y] = at(column + k / SUB_CELLS, row)
+        const [, yEnd] = at(column, row + 1)
+        ctx.moveTo(x, y)
+        ctx.lineTo(x, yEnd)
+        const [xs, ys] = at(column, row + k / SUB_CELLS)
+        const [xEnd] = at(column + 1, row)
+        ctx.moveTo(xs, ys)
+        ctx.lineTo(xEnd, ys)
+      }
+    }
+  }
+  ctx.stroke()
+
+  if (zoomLevel(camera, viewport) >= LABEL_ZOOM)
+    drawCellLabels(ctx, at, columns, rows, fromRow, toRow)
+  ctx.restore()
+}
+
+function drawCellLabels(
+  ctx: Ctx,
+  at: (column: number, row: number) => [number, number],
+  columns: number,
+  lastColumn: number,
+  fromRow: number,
+  toRow: number,
+): void {
+  ctx.font = 'bold 14px sans-serif'
+  ctx.textBaseline = 'top'
+  ctx.fillStyle = '#ffffff'
+  for (let column = columns; column < lastColumn; column++) {
+    for (let row = fromRow; row < toRow; row++) {
+      const [x, y] = at(column, row)
+      label(ctx, `${String.fromCharCode(65 + column)}${row + 1}`, x + 5, y + 5)
+    }
+  }
+}
+
+function drawPoints(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
+  if (!scene.layer) return
+  ctx.save()
+  ctx.lineWidth = 2
+  ctx.strokeStyle = '#e0a526'
+  ctx.fillStyle = 'rgba(224,165,38,0.18)'
+  for (const point of objectivesOf(scene.layer)) {
+    const [x, y] = toScreen(camera, viewport, point.pos[0], point.pos[1])
+    ctx.beginPath()
+    ctx.arc(x, y, point.radius * camera.scale, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+  }
+  if (zoomLevel(camera, viewport) >= LABEL_ZOOM) {
+    ctx.font = '13px sans-serif'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = '#ffffff'
+    for (const point of objectivesOf(scene.layer)) {
+      const [x, y] = toScreen(camera, viewport, point.pos[0], point.pos[1])
+      label(ctx, point.name, x + point.radius * camera.scale + 4, y)
+    }
+  }
+  ctx.restore()
+}
+
+function drawMarkers(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
+  for (const side of ['allies', 'axis', 'none'] as const) {
+    ctx.fillStyle = SIDE_COLOR[side]
+    ctx.beginPath()
+    for (const marker of scene.markers) {
+      if (marker.side !== side) continue
+      const [x, y] = toScreen(camera, viewport, marker.x, marker.y)
+      if (x < -MARKER_RADIUS || y < -MARKER_RADIUS) continue
+      if (x > viewport.width + MARKER_RADIUS || y > viewport.height + MARKER_RADIUS) continue
+      ctx.moveTo(x + MARKER_RADIUS, y)
+      ctx.arc(x, y, MARKER_RADIUS, 0, Math.PI * 2)
+    }
+    ctx.fill()
+  }
+}
+
+/** White text with a dark edge, readable on both the light and the dark parts of the map. */
+function label(ctx: Ctx, text: string, x: number, y: number): void {
+  ctx.lineWidth = 3
+  ctx.strokeStyle = 'rgba(0,0,0,0.85)'
+  ctx.strokeText(text, x, y)
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText(text, x, y)
+}

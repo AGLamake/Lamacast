@@ -16,10 +16,9 @@ describe('translations', () => {
   })
 
   it('have no empty texts', () => {
-    const empty = [...Object.values(en), ...Object.values(ru)].flatMap((section) =>
-      Object.values(section).filter((text) => text.trim() === ''),
-    )
-    expect(empty).toEqual([])
+    const texts = (tree: Tree): string[] =>
+      Object.values(tree).flatMap((value) => (typeof value === 'string' ? [value] : texts(value)))
+    expect([...texts(en), ...texts(ru)].filter((text) => text.trim() === '')).toEqual([])
   })
 })
 

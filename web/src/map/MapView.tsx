@@ -1,0 +1,165 @@
+import { type Ref, useEffect, useImperativeHandle, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+import { type Camera, type Viewport, centeredCamera, limit, panBy, zoomAt } from './camera'
+import { type Ctx, drawMap } from './renderer'
+import type { Scene } from './scene'
+
+export interface MapHandle {
+  /** Draw again on the next frame; call it after changing the scene in place. */
+  invalidate(): void
+  center(): void
+}
+
+interface Props {
+  scene: Scene
+  ref?: Ref<MapHandle>
+  /** Called after each drawn frame with the time it took, in milliseconds. */
+  onFrame?: (milliseconds: number) => void
+}
+
+const WHEEL_STEP = 0.0015
+const BUTTON_STEP = 1.5
+
+/**
+ * The map canvas. Camera and drawing live outside React state: React only renders the canvas
+ * and the buttons, and a frame is drawn only when something changed and the tab is visible.
+ */
+export function MapView({ scene, ref, onFrame }: Props) {
+  const { t } = useTranslation()
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const sceneRef = useRef(scene)
+  const camera = useRef<Camera | null>(null)
+  const viewport = useRef<Viewport>({ width: 0, height: 0 })
+  const request = useRef(0)
+  const frameHook = useRef(onFrame)
+  const draw = useRef<() => void>(() => undefined)
+
+  function invalidate() {
+    if (request.current === 0) request.current = requestAnimationFrame(() => draw.current())
+  }
+
+  function update(change: (current: Camera, size: Viewport) => Camera) {
+    if (camera.current === null) return
+    camera.current = change(camera.current, viewport.current)
+    invalidate()
+  }
+
+  function zoomBy(
+    factor: number,
+    sx = viewport.current.width / 2,
+    sy = viewport.current.height / 2,
+  ) {
+    update((current, size) => zoomAt(current, size, sx, sy, factor))
+  }
+
+  const recenter = () => update((_, size) => centeredCamera(size))
+  useImperativeHandle(ref, () => ({ invalidate, center: recenter }))
+
+  useEffect(() => {
+    frameHook.current = onFrame
+  }, [onFrame])
+
+  useEffect(() => {
+    sceneRef.current = scene
+    invalidate()
+  }, [scene])
+
+  useEffect(() => {
+    const element = canvas.current
+    const context = element?.getContext('2d')
+    if (!element || !context) return
+
+    draw.current = () => {
+      request.current = 0
+      if (document.hidden || camera.current === null) return
+      const started = performance.now()
+      const ratio = window.devicePixelRatio || 1
+      context.setTransform(ratio, 0, 0, ratio, 0, 0)
+      drawMap(context as Ctx, viewport.current, camera.current, sceneRef.current)
+      frameHook.current?.(performance.now() - started)
+    }
+
+    function resize() {
+      const size = { width: element!.clientWidth, height: element!.clientHeight }
+      const ratio = window.devicePixelRatio || 1
+      element!.width = Math.max(1, Math.round(size.width * ratio))
+      element!.height = Math.max(1, Math.round(size.height * ratio))
+      const first = camera.current === null
+      viewport.current = size
+      camera.current = first ? centeredCamera(size) : limit(camera.current!, size)
+      invalidate()
+    }
+
+    const observer = new ResizeObserver(resize)
+    observer.observe(element)
+    const visible = () => invalidate()
+    document.addEventListener('visibilitychange', visible)
+    resize()
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', visible)
+      cancelAnimationFrame(request.current)
+      request.current = 0
+      draw.current = () => undefined
+    }
+  }, [])
+
+  const drag = useRef<{ x: number; y: number } | null>(null)
+
+  return (
+    <div className="relative h-full w-full overflow-hidden rounded border border-line bg-panel">
+      <canvas
+        ref={canvas}
+        className="block h-full w-full cursor-grab touch-none active:cursor-grabbing"
+        onWheel={(event) => {
+          const box = event.currentTarget.getBoundingClientRect()
+          zoomBy(
+            Math.exp(-event.deltaY * WHEEL_STEP),
+            event.clientX - box.left,
+            event.clientY - box.top,
+          )
+        }}
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId)
+          drag.current = { x: event.clientX, y: event.clientY }
+        }}
+        onPointerMove={(event) => {
+          const from = drag.current
+          if (!from) return
+          drag.current = { x: event.clientX, y: event.clientY }
+          update((current, size) =>
+            panBy(current, size, event.clientX - from.x, event.clientY - from.y),
+          )
+        }}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+        onDoubleClick={recenter}
+      />
+      <div className="absolute right-3 top-3 flex flex-col gap-1">
+        <MapButton label={t('map.zoomIn')} onClick={() => zoomBy(BUTTON_STEP)}>
+          +
+        </MapButton>
+        <MapButton label={t('map.zoomOut')} onClick={() => zoomBy(1 / BUTTON_STEP)}>
+          −
+        </MapButton>
+        <MapButton label={t('map.center')} onClick={recenter}>
+          ◎
+        </MapButton>
+      </div>
+    </div>
+  )
+}
+
+function MapButton(props: { label: string; onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={props.label}
+      title={props.label}
+      onClick={props.onClick}
+      className="size-8 rounded border border-line bg-ink/80 text-lg leading-none hover:border-accent"
+    >
+      {props.children}
+    </button>
+  )
+}

@@ -1,0 +1,57 @@
+import raw from '../../../lamacast/catalog/catalog.json'
+
+/** The part of the game catalog the map needs: maps and the capture points of each layer. */
+export type Mode = 'warfare' | 'offensive' | 'skirmish' | 'conquest'
+export const MODES: readonly Mode[] = ['warfare', 'offensive', 'skirmish', 'conquest']
+
+export interface MapInfo {
+  id: string
+  name: string
+  pretty_name: string
+  short_name: string
+  orientation: 'horizontal' | 'vertical'
+  allies_direction: string
+}
+
+export interface Objective {
+  id: string
+  name: string
+  /** World centimetres. */
+  pos: [number, number, number]
+  radius: number
+}
+
+export interface Layer {
+  id: string
+  map: string
+  mode: Mode
+  time: string
+  weather: string
+  attacker: 'allies' | 'axis' | null
+  layout: { sectors: Objective[][] }
+}
+
+const data = raw as unknown as { maps: MapInfo[]; layers: Layer[] }
+
+export const maps: readonly MapInfo[] = data.maps
+export const layers: readonly Layer[] = data.layers
+
+const mapsById = new Map(maps.map((map) => [map.id.toLowerCase(), map]))
+const layersById = new Map(layers.map((layer) => [layer.id.toLowerCase(), layer]))
+
+export function findMap(id: string): MapInfo | undefined {
+  return mapsById.get(id.toLowerCase())
+}
+
+/** Layers are looked up by the id the server reports, in any letter case. */
+export function findLayer(id: string): Layer | undefined {
+  return layersById.get(id.toLowerCase())
+}
+
+export function layersOf(mode: Mode): Layer[] {
+  return layers.filter((layer) => layer.mode === mode)
+}
+
+export function objectivesOf(layer: Layer): Objective[] {
+  return layer.layout.sectors.flat()
+}
