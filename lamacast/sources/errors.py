@@ -11,3 +11,7 @@ class SourceAuthError(SourceError):
 
 class CommandNotAllowedError(SourceError):
     """A command outside the read-only whitelist was about to be sent."""
+
+
+class SourceEndedError(SourceError):
+    """A recording has no more frames; the stream ended normally."""

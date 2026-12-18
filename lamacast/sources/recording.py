@@ -5,7 +5,7 @@ from pathlib import Path
 
 from lamacast.model import AnyEvent, Frame
 from lamacast.recording import RecordingError, RecordingReader
-from lamacast.sources.errors import SourceError
+from lamacast.sources.errors import SourceEndedError, SourceError
 
 
 class RecordingSource:
@@ -34,7 +34,7 @@ class RecordingSource:
     async def read_frame(self) -> Frame:
         frame = next(self._frames, None)
         if frame is None:
-            raise SourceError("the recording is over")
+            raise SourceEndedError("the recording is over")
         self._now = frame.t
         return frame
 
