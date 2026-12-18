@@ -47,9 +47,45 @@ const kindIcons: Record<string, string> = {
   Wrench: 'repair',
 }
 
-/** The weapon's own picture from the game, or the icon of its kind, or null. */
+/** Guns that only exist on a vehicle are drawn as that vehicle: "75MM CANNON [Sd.Kfz.171 Panther]". */
+const carried = new Set([
+  'Mounted MG',
+  'Tank Cannon',
+  'Tank Coaxial MG',
+  'Tank Hull MG',
+  'Tank Recon',
+  'Tank Smoke Screen',
+])
+
+/** The same vehicle as the kill feed and the catalog spell it differently. */
+const vehicleAliases: Record<string, string> = {
+  'Strumpanzer IV Brummbar': 'Sturmpanzer IV',
+}
+
+/** A machine gun on a tank without a named vehicle is drawn as the gun itself. */
+const machineGuns: [RegExp, string][] = [
+  [/\bDT\b/, 'DP-27'],
+  [/M1919/, 'BROWNING M1919'],
+  [/MG ?34/, 'MG34'],
+]
+
+function carrier(id: string, kind: string): string | undefined {
+  const vehicle = carried.has(kind) ? /\[(.+)\]$/.exec(id)?.[1] : undefined
+  return vehicle ? urls.get(squash(vehicleAliases[vehicle] ?? vehicle)) : undefined
+}
+
+function machineGun(id: string, kind: string): string | undefined {
+  if (kind !== 'Tank Coaxial MG' && kind !== 'Tank Hull MG') return undefined
+  const model = machineGuns.find(([pattern]) => pattern.test(id))
+  return model ? urls.get(squash(model[1])) : undefined
+}
+
+/**
+ * The picture of a weapon: its own from the game, the vehicle that carries it, the gun
+ * itself for tank machine guns, or the icon of its kind.
+ */
 export function weaponIcon(id: string, name = '', kind = ''): string | null {
   const own = urls.get(squash(id)) ?? (name ? urls.get(squash(name)) : undefined)
   const byKind = kindIcons[kind] ? classUrls.get(squash(kindIcons[kind])) : undefined
-  return own ?? byKind ?? null
+  return own ?? carrier(id, kind) ?? machineGun(id, kind) ?? byKind ?? null
 }

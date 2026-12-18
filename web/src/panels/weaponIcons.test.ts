@@ -34,3 +34,23 @@ describe('weapon icons for the whole catalog', () => {
     expect(weaponIcon('75MM CANNON [M3 GUN]', '', 'Tank Cannon')).not.toBeNull()
   })
 })
+
+describe('weapons carried by a vehicle', () => {
+  it('draws a tank gun as the tank that fired it', () => {
+    const tiger = weaponIcon('Sd.Kfz.181 Tiger 1', '', 'Roadkill')
+    expect(tiger).not.toBeNull()
+    expect(weaponIcon('88 KWK 36 L/56 [Sd.Kfz.181 Tiger 1]', '', 'Tank Cannon')).toBe(tiger)
+    expect(weaponIcon('COAXIAL MG34 [Sd.Kfz.181 Tiger 1]', '', 'Tank Coaxial MG')).toBe(tiger)
+  })
+
+  it('knows the Brummbar under both of its names', () => {
+    expect(weaponIcon('StuH 43 L/12 [Strumpanzer IV Brummbar]', '', 'Tank Cannon')).toBe(
+      weaponIcon('Sturmpanzer IV', '', 'Roadkill'),
+    )
+  })
+
+  it('draws a tank machine gun without a vehicle as the gun', () => {
+    expect(weaponIcon('COAXIAL DT', '', 'Tank Coaxial MG')).toBe(weaponIcon('DP-27'))
+    expect(weaponIcon('HULL M1919', '', 'Tank Hull MG')).toBe(weaponIcon('BROWNING M1919'))
+  })
+})
