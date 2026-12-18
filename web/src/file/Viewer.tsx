@@ -18,6 +18,7 @@ import { scoreMarks, type ScoreMark } from '../replay/marks'
 import { Timeline } from '../replay/Timeline'
 import { usePlayback } from '../replay/usePlayback'
 import { LayerToggles } from './LayerToggles'
+import { covers, surrounding } from './surrounding'
 import { sceneOf } from './scene'
 
 const FEED_LINES = 30
@@ -26,22 +27,6 @@ interface Props {
   reader: RecordingReader
   name: string
   onClose: () => void
-}
-
-/** The frame at or before `t` and the one after it (the same one at the end of the match). */
-async function surrounding(
-  reader: RecordingReader,
-  t: number,
-): Promise<{ before: Frame; after: Frame } | null> {
-  const before = await reader.frameAt(t)
-  if (!before) return null
-  for await (const after of reader.framesFrom(before.t + 1)) return { before, after }
-  return { before, after: before }
-}
-
-/** Whether `time` lies between the two frames, or after the last one when they are the same. */
-function covers({ before, after }: { before: Frame; after: Frame }, time: number): boolean {
-  return time >= before.t && (time < after.t || before === after)
 }
 
 /** An opened recording: the map at the chosen moment and a slider to move through the match. */
