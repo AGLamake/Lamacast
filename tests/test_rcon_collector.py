@@ -48,6 +48,10 @@ class FakeServer:
         self.connections = 0
         self.drop_first_after = drop_first_after
         self.requests = 0
+        self.session: dict[str, Any] = {
+            "mapId": "foy_conquest_day", "gameMode": "Conquest", "alliedScore": 0, "axisScore": 0,
+            "alliedMorale": 1000, "axisMorale": 990, "remainingMatchTime": 3000, "playerCount": 2}
+        self.log: list[dict[str, str]] = [{"timestamp": "t1", "message": "KILL: a"}]
         self.thread = threading.Thread(target=self.serve, daemon=True)
         self.thread.start()
 
@@ -104,10 +108,7 @@ class FakeServer:
         if name == "GetServerInformation":
             kind = json.loads(body)["Name"]
             if kind == "session":
-                return 200, json.dumps({"mapId": "foy_conquest_day", "gameMode": "Conquest",
-                                        "alliedScore": 0, "axisScore": 0, "alliedMorale": 1000,
-                                        "axisMorale": 990, "remainingMatchTime": 3000,
-                                        "playerCount": 2})
+                return 200, json.dumps(self.session)
             if kind == "players":
                 player = {"iD": "1", "name": "a", "eosId": "SECRET-EOS",
                           "worldPosition": {"x": 1.0, "y": 2.0, "z": 3.0}}
@@ -115,7 +116,7 @@ class FakeServer:
                 return 200, json.dumps({"players": [player, lost]})
             return 200, json.dumps({"kind": kind})
         if name == "GetAdminLog":
-            return 200, json.dumps({"entries": [{"timestamp": "t1", "message": "KILL: a"}]})
+            return 200, json.dumps({"entries": self.log})
         return 200, json.dumps({"ok": name})
 
 
@@ -138,7 +139,7 @@ def test_hourly_writer_rotates_and_appends(tmp_path: Path) -> None:
     again = collect.HourlyWriter(str(tmp_path))
     again.write({"n": 3}, base)
     again.close()
-    files = sorted(p.name for p in tmp_path.glob("raw-*.jsonl.gz"))
+    files = sorted(p.name for p in tmp_path.glob("*.jsonl.gz"))
     assert len(files) == 2
     with gzip.open(tmp_path / files[0], "rt") as f:
         first = f.read().splitlines()
@@ -151,6 +152,10 @@ def test_deduper_and_private_fields() -> None:
     assert len(dedupe.fresh(entries)) == 2
     assert dedupe.fresh([*entries, {"timestamp": "3", "message": "c"}]) == [
         {"timestamp": "3", "message": "c"}]
+    twin = {"timestamp": "4", "message": "KILL: x"}
+    assert dedupe.fresh([twin]) == [twin]
+    assert dedupe.fresh([twin, twin]) == [twin]  # второе такое же убийство в ту же секунду
+    assert dedupe.fresh([twin, twin]) == []
     body = {"players": [{"iD": "1", "eosId": "x"}]}
     cleaned = collect.strip_private("GetServerInformation", "players", body)
     assert "eosId" not in cleaned["players"][0]
@@ -168,6 +173,71 @@ def run_collector(server: FakeServer, out: Path, seconds: float, password: str =
     thread.join(timeout=15)
     assert not thread.is_alive()
     return collector
+
+
+def run_scripted(server: FakeServer, out: Path, steps: list[Any]) -> None:
+    """Каждый шаг: подождать секунду-две и что-то поменять на сервере."""
+    args = collect.parse_args(["--host", "127.0.0.1", "--port", str(server.port), "--out", str(out),
+                               "--session-every", "0.1", "--players-every", "0.1",
+                               "--log-every", "0.1", "--static-every", "50"])
+    collector = collect.Collector(args, PASSWORD)
+    thread = threading.Thread(target=collector.run)
+    thread.start()
+    for step in steps:
+        time.sleep(1.2)
+        step()
+    time.sleep(1.2)
+    collector.stop = True
+    thread.join(timeout=15)
+    assert not thread.is_alive()
+
+
+def match_events(out: Path) -> list[dict[str, Any]]:
+    lines = (out / "events.jsonl").read_text().splitlines()
+    return [e for e in map(json.loads, lines) if e["event"] == "match"]
+
+
+def test_each_match_gets_its_own_file(tmp_path: Path) -> None:
+    server = FakeServer()
+    out = tmp_path / "data"
+
+    def next_map() -> None:
+        server.session = {**server.session, "mapId": "tobruk_warfare", "gameMode": "Warfare"}
+
+    def restart_from_panel() -> None:
+        server.log = [*server.log, {"timestamp": "t9", "message": "MATCH START TOBRUK Warfare"}]
+
+    run_scripted(server, out, [next_map, restart_from_panel])
+    events = match_events(out)
+    assert [e["map"] for e in events] == ["foy_conquest_day", "tobruk_warfare", "tobruk_warfare"]
+    assert events[1]["reason"] == "map or mode changed"
+    assert events[2]["reason"].startswith("log: MATCH START")
+    files = sorted(p.name for p in out.glob("*.jsonl.gz"))
+    assert len(files) == 3
+    assert "foy_conquest_day-Conquest" in files[0]
+    assert "tobruk_warfare-Warfare" in files[2]
+
+
+def test_remaining_time_jump_means_restart(tmp_path: Path) -> None:
+    server = FakeServer()
+    out = tmp_path / "data"
+    server.session = {**server.session, "remainingMatchTime": 100}
+
+    def restart() -> None:
+        server.session = {**server.session, "remainingMatchTime": 5400}
+
+    run_scripted(server, out, [restart])
+    assert [e["reason"] for e in match_events(out)][1:] == ["remaining time jumped up"]
+
+
+def test_identical_log_lines_are_all_kept(tmp_path: Path) -> None:
+    server = FakeServer()
+    twin = {"timestamp": "t5", "message": "KILL: x -> y with MP40"}
+    server.log = [twin, twin]
+    out = tmp_path / "data"
+    run_scripted(server, out, [])
+    lines = [e for r in summarize.read_records(str(out)) if r["c"] == "GetAdminLog" for e in r["b"]]
+    assert len(lines) == 2
 
 
 def test_full_run_survives_dropped_connection(tmp_path: Path) -> None:
@@ -188,7 +258,7 @@ def test_full_run_survives_dropped_connection(tmp_path: Path) -> None:
     assert ("GetClientReferenceData", "AddMapToRotation") in commands
     players = next(r for r in records if r["a"] == "players")
     assert "eosId" not in players["b"]["players"][0]
-    assert sum(1 for r in records if r["c"] == "GetAdminLog") == 1  # дубли отброшены
+    assert sum(1 for r in records if r["c"] == "GetAdminLog") == 1  # повторы окон отброшены
 
     events = [json.loads(x) for x in (out / "events.jsonl").read_text().splitlines()]
     names = [e["event"] for e in events]

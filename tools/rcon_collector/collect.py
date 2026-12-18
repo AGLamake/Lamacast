@@ -150,7 +150,7 @@ class RconConnection:
 class HourlyWriter:
     """Пишет JSON-строки в gzip-файлы по часам; после каждой записи данные сброшены на диск."""
 
-    def __init__(self, directory: str, prefix: str = "raw") -> None:
+    def __init__(self, directory: str, prefix: str = "pre") -> None:
         self.directory = directory
         self.prefix = prefix
         self._name = ""
@@ -169,11 +169,20 @@ class HourlyWriter:
         self._file.write(line.encode("utf-8"))
         self._file.flush()
 
+    def set_prefix(self, prefix: str) -> None:
+        """Следующие записи пойдут в новый файл (например, на новый матч)."""
+        self.prefix = prefix
+
     def close(self) -> None:
         if self._file is not None:
             self._file.close()
         self._file = None
         self._name = ""
+
+
+def match_prefix(now: float, map_id: Any, mode: Any) -> str:
+    label = "".join(c if c.isalnum() or c in "-_" else "_" for c in "%s-%s" % (map_id, mode))
+    return "m%s-%s" % (time.strftime("%Y%m%d-%H%M%S", time.gmtime(now)), label)
 
 
 def parse_body(reply: Dict[str, Any]) -> Any:
@@ -197,26 +206,29 @@ def strip_private(command: str, arg: str, body: Any) -> Any:
 
 
 class LogDeduper:
-    """Окна GetAdminLog перекрываются: оставляем только строки, которых ещё не видели."""
+    """Окна GetAdminLog перекрываются: отдаём только строки, которых ещё не видели.
 
-    def __init__(self, keep: int = 20000) -> None:
-        self._seen: Set[Tuple[str, str]] = set()
-        self._order: Deque[Tuple[str, str]] = deque()
-        self._keep = keep
+    Одинаковые строки в одну секунду считаем по количеству, чтобы не потерять второе убийство.
+    """
 
-    def fresh(self, entries: Any) -> list:
-        out = []
+    def __init__(self, forget_after: float = 600.0) -> None:
+        self._emitted: Dict[Tuple[str, str], Tuple[int, float]] = {}
+        self._forget_after = forget_after
+
+    def fresh(self, entries: Any, now: Optional[float] = None) -> list:
+        now = time.time() if now is None else now
+        groups: Dict[Tuple[str, str], list] = {}
         for entry in entries if isinstance(entries, list) else []:
-            if not isinstance(entry, dict):
-                continue
-            key = (str(entry.get("timestamp")), str(entry.get("message")))
-            if key in self._seen:
-                continue
-            self._seen.add(key)
-            self._order.append(key)
-            if len(self._order) > self._keep:
-                self._seen.discard(self._order.popleft())
-            out.append(entry)
+            if isinstance(entry, dict):
+                key = (str(entry.get("timestamp")), str(entry.get("message")))
+                groups.setdefault(key, []).append(entry)
+        out = []
+        for key, items in groups.items():
+            known = self._emitted.get(key, (0, now))[0]
+            out.extend(items[known:])
+            self._emitted[key] = (max(known, len(items)), now)
+        for key in [k for k, (_, seen) in self._emitted.items() if now - seen > self._forget_after]:
+            del self._emitted[key]
         return out
 
 
@@ -233,6 +245,9 @@ class Collector:
         self.login_failures = 0
         self.match_key: Optional[Tuple[Any, ...]] = None
         self.last_remaining: Optional[float] = None
+        self.last_scores: Optional[Tuple[Any, Any]] = None
+        self.pending_split = ""
+        self.last_log_ok = 0.0
         self.modes_seen: Dict[str, int] = {}
         self.counts: Dict[str, int] = {}
         self.last_ok = 0.0
@@ -316,26 +331,43 @@ class Collector:
         self.counts[key] = self.counts.get(key, 0) + 1
         self.last_ok = time.time()
         body = strip_private(command, arg, parse_body(reply))
+        if command == "GetServerInformation" and arg == "session":
+            self.watch_session(body)  # до записи: первый кадр нового матча идёт в новый файл
         if command == "GetServerInformation" and arg == "players" and self.disk_low:
             return body
         self.raw.write({"t": started, "c": command, "a": arg, "s": reply.get("statusCode"),
                         "ms": round((time.time() - started) * 1000), "b": body}, started)
-        if command == "GetServerInformation" and arg == "session":
-            self.watch_session(body)
         return body
 
     def fetch_log(self) -> None:
         assert self.conn is not None
         started = time.time()
-        reply = self.conn.query("GetAdminLog", "", self.args.log_window)
+        span = self.args.log_window
+        if self.last_log_ok:  # после обрыва связи добираем всё, что пропустили
+            span = max(span, min(3600, int(started - self.last_log_ok) + 15))
+        else:
+            span = max(span, self.args.log_first_window)
+        reply = self.conn.query("GetAdminLog", "", span)
         body = parse_body(reply)
         entries = body.get("entries") if isinstance(body, dict) else None
-        fresh = self.dedupe.fresh(entries)
+        fresh = self.dedupe.fresh(entries, started)
         self.counts["GetAdminLog"] = self.counts.get("GetAdminLog", 0) + 1
-        self.last_ok = time.time()
-        if fresh or entries is None:
+        self.last_ok = self.last_log_ok = time.time()
+        if entries is None:
             self.raw.write({"t": started, "c": "GetAdminLog", "a": "", "s": reply.get("statusCode"),
-                            "b": fresh if entries is not None else body}, started)
+                            "b": body}, started)
+            return
+        self.watch_log(fresh)
+        if fresh:
+            self.raw.write({"t": started, "c": "GetAdminLog", "a": "", "s": reply.get("statusCode"),
+                            "span": span, "b": fresh}, started)
+
+    def watch_log(self, entries: list) -> None:
+        """Рестарт из RCON-панели или смена карты оставляют в логе строку MATCH START."""
+        for entry in entries:
+            if str(entry.get("message", "")).upper().startswith("MATCH START"):
+                self.pending_split = "log: " + str(entry.get("message"))[:80]
+                self.due["session"] = 0.0
 
     def fetch_static(self) -> None:
         for command, arg in (("GetClientReferenceData", "SetSectorLayout"),
@@ -355,26 +387,44 @@ class Collector:
                 self.event("probe_failed", command=command, error=str(exc))
 
     def watch_session(self, body: Any) -> None:
-        """Новая карта или новый матч на той же карте: сразу снимаем раскладку и настройки."""
+        """Новая карта, режим или рестарт матча: новый файл и свежая раскладка с настройками."""
         if not isinstance(body, dict):
             return
         key = (body.get("mapId") or body.get("mapName"), body.get("gameMode"))
-        remaining = body.get("remainingMatchTime")
-        restarted = (
-            isinstance(remaining, (int, float))
-            and self.last_remaining is not None
-            and remaining > self.last_remaining + 120
-        )
-        if isinstance(remaining, (int, float)):
-            self.last_remaining = remaining
-        if key == self.match_key and not restarted:
+        restart = self.restart_reason(body)
+        reason = self.pending_split
+        if key != self.match_key:
+            reason = reason or "map or mode changed"
+        reason = reason or restart
+        if not reason:
             return
+        self.pending_split = ""
         self.match_key = key
         mode = str(body.get("gameMode"))
         self.modes_seen[mode] = self.modes_seen.get(mode, 0) + 1
-        self.event("match", map=key[0], mode=mode, players=body.get("playerCount"),
-                   remaining=remaining, restarted=restarted)
+        self.raw.set_prefix(match_prefix(time.time(), key[0], mode))
+        self.event("match", map=key[0], mode=mode, reason=reason, players=body.get("playerCount"),
+                   remaining=body.get("remainingMatchTime"), scores=self.last_scores)
         self.due["static"] = 0.0
+
+    def restart_reason(self, body: Dict[str, Any]) -> str:
+        """Признаки рестарта без смены карты: время пошло заново или счёт сбросился."""
+        reason = ""
+        remaining = body.get("remainingMatchTime")
+        scores = (body.get("alliedScore"), body.get("axisScore"))
+        if isinstance(remaining, (int, float)):
+            jump = self.last_remaining is not None and remaining > self.last_remaining + 120
+            if jump and "offensive" not in str(body.get("gameMode")).lower():
+                reason = "remaining time jumped up"
+            elif jump:
+                self.event("phase_or_restart", remaining=remaining, was=self.last_remaining)
+            self.last_remaining = remaining
+        old = self.last_scores
+        if all(isinstance(x, int) for x in scores) and old and all(isinstance(x, int) for x in old):
+            if sum(scores) < sum(old) and str(body.get("gameMode")).lower() == "warfare":
+                reason = reason or "score reset"
+        self.last_scores = scores
+        return reason
 
     def heartbeat(self, now: float) -> None:
         if now < self.due.get("beat", 0.0):
@@ -414,8 +464,10 @@ def parse_args(argv: Optional[list] = None) -> argparse.Namespace:
     p.add_argument("--password-file")
     p.add_argument("--session-every", type=float, default=1.0)
     p.add_argument("--players-every", type=float, default=1.0)
-    p.add_argument("--log-every", type=float, default=5.0)
+    p.add_argument("--log-every", type=float, default=3.0)
     p.add_argument("--log-window", type=int, default=30, help="глубина GetAdminLog, секунд")
+    p.add_argument("--log-first-window", type=int, default=900,
+                   help="глубина первого запроса лога после запуска, секунд")
     p.add_argument("--static-every", type=float, default=600.0)
     p.add_argument("--min-free-mb", type=int, default=1000,
                    help="при меньшем месте игроков писать перестаём")

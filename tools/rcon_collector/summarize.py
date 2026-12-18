@@ -18,7 +18,7 @@ MIN_PLAYERS = 20
 
 
 def read_records(directory: str) -> Iterator[Dict[str, Any]]:
-    for path in sorted(glob.glob(os.path.join(directory, "raw-*.jsonl.gz"))):
+    for path in sorted(glob.glob(os.path.join(directory, "*.jsonl.gz"))):
         try:
             with gzip.open(path, "rt", encoding="utf-8") as f:
                 for line in f:
@@ -79,9 +79,16 @@ def split_matches(records: Iterator[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return matches
 
 
-def count_log_lines(directory: str) -> int:
-    return sum(len(r["b"]) for r in read_records(directory)
-               if r.get("c") == "GetAdminLog" and isinstance(r.get("b"), list))
+def log_kinds(directory: str) -> Dict[str, int]:
+    """Строки админ-лога по типу: первое слово сообщения (KILL, CHAT, CONNECTED, MATCH...)."""
+    kinds: Dict[str, int] = {}
+    for rec in read_records(directory):
+        if rec.get("c") == "GetAdminLog" and isinstance(rec.get("b"), list):
+            for entry in rec["b"]:
+                words = str(entry.get("message", "?")).replace(":", " ").replace("[", " ").split()
+                kind = words[0] if words else "?"
+                kinds[kind] = kinds.get(kind, 0) + 1
+    return kinds
 
 
 def verdict(matches: List[Dict[str, Any]]) -> List[str]:
@@ -118,7 +125,8 @@ def main(argv: List[str]) -> int:
               % (m["key"][0], m["key"][1], minutes, m["players_max"], zero))
         print("    смен счёта: %d, первые: %s" % (len(m["scores"]), m["scores"][:6]))
         print("    смен морали: %d, первые: %s" % (len(m["morale"]), m["morale"][:4]))
-    print("Строк админ-лога: %d" % count_log_lines(directory))
+    kinds = log_kinds(directory)
+    print("Строк админ-лога: %d %s" % (sum(kinds.values()), dict(sorted(kinds.items()))))
     print("Покрытие режимов:")
     print("\n".join(verdict(matches)))
     return 0
