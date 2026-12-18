@@ -114,20 +114,22 @@ wheels = [
 name = "lamacast"
 version = "0.1.0"
 source = { editable = "." }
+dependencies = [
+    { name = "hllrcon" },
+]
 
 [package.dev-dependencies]
 dev = [
-    { name = "hllrcon" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "ruff" },
 ]
 
 [package.metadata]
+requires-dist = [{ name = "hllrcon", specifier = ">=2.1.1.1,<2.2" }]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "hllrcon", specifier = ">=2.1.1.1" },
     { name = "mypy", specifier = ">=1.13" },
     { name = "pytest", specifier = ">=8" },
     { name = "ruff", specifier = ">=0.8" },

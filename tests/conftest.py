@@ -17,4 +17,4 @@ def fake_rcon() -> Iterator[FakeRconServer]:
 @pytest.fixture
 def recordings() -> Path:
     """Folder with sample recordings of the prototype."""
-    return FIXTURES / "recordings"
+    return FIXTURES / "samples"

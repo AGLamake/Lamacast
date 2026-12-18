@@ -49,8 +49,15 @@ class FakeServer:
         self.drop_first_after = drop_first_after
         self.requests = 0
         self.session: dict[str, Any] = {
-            "mapId": "foy_conquest_day", "gameMode": "Conquest", "alliedScore": 0, "axisScore": 0,
-            "alliedMorale": 1000, "axisMorale": 990, "remainingMatchTime": 3000, "playerCount": 2}
+            "mapId": "foy_conquest_day",
+            "gameMode": "Conquest",
+            "alliedScore": 0,
+            "axisScore": 0,
+            "alliedMorale": 1000,
+            "axisMorale": 990,
+            "remainingMatchTime": 3000,
+            "playerCount": 2,
+        }
         self.log: list[dict[str, str]] = [{"timestamp": "t1", "message": "KILL: a"}]
         self.thread = threading.Thread(target=self.serve, daemon=True)
         self.thread.start()
@@ -80,7 +87,8 @@ class FakeServer:
                     return
                 code, content = self.answer(name, body)
                 reply = json.dumps(
-                    {"statusCode": code, "statusMessage": "OK", "contentBody": content})
+                    {"statusCode": code, "statusMessage": "OK", "contentBody": content}
+                )
                 data = xor(reply.encode()) if keyed else reply.encode()
                 conn.sendall(struct.pack("<III", 0xDE450508, rid, len(data)) + data)
                 keyed = keyed or name == "ServerConnect"
@@ -110,8 +118,12 @@ class FakeServer:
             if kind == "session":
                 return 200, json.dumps(self.session)
             if kind == "players":
-                player = {"iD": "1", "name": "a", "eosId": "SECRET-EOS",
-                          "worldPosition": {"x": 1.0, "y": 2.0, "z": 3.0}}
+                player = {
+                    "iD": "1",
+                    "name": "a",
+                    "eosId": "SECRET-EOS",
+                    "worldPosition": {"x": 1.0, "y": 2.0, "z": 3.0},
+                }
                 lost = {"iD": "2", "name": "b", "worldPosition": {"x": 0, "y": 0, "z": 0}}
                 return 200, json.dumps({"players": [player, lost]})
             return 200, json.dumps({"kind": kind})
@@ -124,8 +136,12 @@ def test_whitelist_allows_reading_only() -> None:
     collect.check_allowed("GetServerInformation", "players")
     collect.check_allowed("GetAdminLog", "")
     collect.check_allowed("GetClientReferenceData", "SetSectorLayout")
-    for command, arg in [("SetVip", ""), ("GetClientReferenceData", "RemoveVip"),
-                         ("GetServerInformation", "vipplayers"), ("KickPlayer", "x")]:
+    for command, arg in [
+        ("SetVip", ""),
+        ("GetClientReferenceData", "RemoveVip"),
+        ("GetServerInformation", "vipplayers"),
+        ("KickPlayer", "x"),
+    ]:
         with pytest.raises(collect.NotAllowedError):
             collect.check_allowed(command, arg)
 
@@ -151,7 +167,8 @@ def test_deduper_and_private_fields() -> None:
     entries = [{"timestamp": "1", "message": "a"}, {"timestamp": "2", "message": "b"}]
     assert len(dedupe.fresh(entries)) == 2
     assert dedupe.fresh([*entries, {"timestamp": "3", "message": "c"}]) == [
-        {"timestamp": "3", "message": "c"}]
+        {"timestamp": "3", "message": "c"}
+    ]
     twin = {"timestamp": "4", "message": "KILL: x"}
     assert dedupe.fresh([twin]) == [twin]
     assert dedupe.fresh([twin, twin]) == [twin]  # второе такое же убийство в ту же секунду
@@ -162,9 +179,24 @@ def test_deduper_and_private_fields() -> None:
 
 
 def run_collector(server: FakeServer, out: Path, seconds: float, password: str = PASSWORD) -> Any:
-    args = collect.parse_args(["--host", "127.0.0.1", "--port", str(server.port), "--out", str(out),
-                               "--session-every", "0.1", "--players-every", "0.1",
-                               "--log-every", "0.2", "--static-every", "0.5"])
+    args = collect.parse_args(
+        [
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(server.port),
+            "--out",
+            str(out),
+            "--session-every",
+            "0.1",
+            "--players-every",
+            "0.1",
+            "--log-every",
+            "0.2",
+            "--static-every",
+            "0.5",
+        ]
+    )
     collector = collect.Collector(args, password)
     thread = threading.Thread(target=collector.run)
     thread.start()
@@ -177,9 +209,24 @@ def run_collector(server: FakeServer, out: Path, seconds: float, password: str =
 
 def run_scripted(server: FakeServer, out: Path, steps: list[Any]) -> None:
     """Каждый шаг: подождать секунду-две и что-то поменять на сервере."""
-    args = collect.parse_args(["--host", "127.0.0.1", "--port", str(server.port), "--out", str(out),
-                               "--session-every", "0.1", "--players-every", "0.1",
-                               "--log-every", "0.1", "--static-every", "50"])
+    args = collect.parse_args(
+        [
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(server.port),
+            "--out",
+            str(out),
+            "--session-every",
+            "0.1",
+            "--players-every",
+            "0.1",
+            "--log-every",
+            "0.1",
+            "--static-every",
+            "50",
+        ]
+    )
     collector = collect.Collector(args, PASSWORD)
     thread = threading.Thread(target=collector.run)
     thread.start()
@@ -247,8 +294,12 @@ def test_full_run_survives_dropped_connection(tmp_path: Path) -> None:
 
     assert server.connections >= 2
     sent = {name for name, _ in server.seen} - {"ServerConnect", "Login"}
-    assert sent <= {"GetServerInformation", "GetAdminLog", "GetClientReferenceData",
-                    "GetDisplayableCommands"}
+    assert sent <= {
+        "GetServerInformation",
+        "GetAdminLog",
+        "GetClientReferenceData",
+        "GetDisplayableCommands",
+    }
     kinds = [json.loads(b)["Name"] for n, b in server.seen if n == "GetServerInformation"]
     assert {"session", "players", "serverconfig", "mapsequence"} <= set(kinds)
 
@@ -284,8 +335,9 @@ def test_password_is_never_written(tmp_path: Path) -> None:
 
 def test_wrong_password_gives_up(tmp_path: Path) -> None:
     server = FakeServer()
-    args = collect.parse_args(["--host", "127.0.0.1", "--port", str(server.port),
-                               "--out", str(tmp_path)])
+    args = collect.parse_args(
+        ["--host", "127.0.0.1", "--port", str(server.port), "--out", str(tmp_path)]
+    )
     collector = collect.Collector(args, "wrong")
     collector.sleep_backoff = lambda: None
     collector.run()
@@ -303,11 +355,30 @@ def test_summary_reports_mode_coverage(tmp_path: Path) -> None:
     writer = collect.HourlyWriter(str(tmp_path))
     now = time.time()
     for i in range(700):
-        writer.write({"t": now + i, "c": "GetServerInformation", "a": "session", "b": {
-            "mapId": "kharkov_warfare", "gameMode": "Warfare", "alliedScore": 2, "axisScore": 2,
-            "remainingMatchTime": 5400 - i}}, now + i)
-        writer.write({"t": now + i, "c": "GetServerInformation", "a": "players", "b": {
-            "players": [{"worldPosition": {"x": 1, "y": 1, "z": 1}}] * 30}}, now + i)
+        writer.write(
+            {
+                "t": now + i,
+                "c": "GetServerInformation",
+                "a": "session",
+                "b": {
+                    "mapId": "kharkov_warfare",
+                    "gameMode": "Warfare",
+                    "alliedScore": 2,
+                    "axisScore": 2,
+                    "remainingMatchTime": 5400 - i,
+                },
+            },
+            now + i,
+        )
+        writer.write(
+            {
+                "t": now + i,
+                "c": "GetServerInformation",
+                "a": "players",
+                "b": {"players": [{"worldPosition": {"x": 1, "y": 1, "z": 1}}] * 30},
+            },
+            now + i,
+        )
     writer.close()
     matches = summarize.split_matches(summarize.read_records(str(tmp_path)))
     assert len(matches) == 1
