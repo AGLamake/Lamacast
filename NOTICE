@@ -1,0 +1,41 @@
+Lamacast
+Copyright (c) 2026 AGLamake
+
+This project includes code derived from the following projects, all under the MIT License:
+
+- go-let-observer (https://github.com/zMoooooritz/go-let-observer)
+  Copyright (c) 2025 Moritz Biering
+  Spawn point detection.
+
+- Hell Let Loose Community RCON (https://github.com/MarechJ/hll_rcon_tool)
+  Copyright (c) 2020 Julien Marechal
+  Map data.
+
+- hll-geofences (https://github.com/floriansw/hll-geofences)
+  Copyright (c) 2025 Florian
+  Server configuration.
+
+The MIT License:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Hell Let Loose is a trademark of its respective owner. Lamacast is an
+unofficial fan project, not affiliated with or endorsed by Team17.
+Hell Let Loose names are used for identification only. Game artwork is not
+covered by this project's license.
