@@ -1,6 +1,7 @@
 """Live source: polls the game server over RCON v2 and yields model frames."""
 
 import asyncio
+import dataclasses
 import json
 import time
 from collections.abc import Callable
@@ -10,7 +11,8 @@ from typing import Any, Self
 from hllrcon.exceptions import RconCommandError, RconError
 
 from lamacast.catalog import Catalog, load_catalog
-from lamacast.model import AnyEvent, Frame
+from lamacast.model import AnyEvent, Chat, Frame
+from lamacast.sources.derive import derive_events
 from lamacast.sources.errors import SourceAuthError, SourceError
 from lamacast.sources.guard import ReadOnlyRcon
 from lamacast.sources.log_poll import LogPoller
@@ -40,6 +42,8 @@ class RconSource:
         self._started: float | None = None
         self._log = log_poller or LogPoller()
         self._busy = asyncio.Lock()
+        self._frames: list[Frame] = []
+        self._derived_from: Frame | None = None
 
     def __repr__(self) -> str:
         return f"RconSource({self.host!r}, {self.port})"
@@ -73,11 +77,13 @@ class RconSource:
             # Session first: it says which faction is which side.
             session = await self._ask("session")
             players = await self._ask("players")
-        return Frame.build(
+        frame = Frame.build(
             t=self._elapsed_ms(self._clock()),
             session=parse_session(session),
             players=parse_players(players, session, self._catalog),
         )
+        self._frames = [*self._frames[-1:], frame]
+        return frame
 
     async def read_events(self) -> list[AnyEvent]:
         """New admin log events since the last call, each one delivered once, oldest first."""
@@ -86,9 +92,30 @@ class RconSource:
             body = {"LogBackTrackTime": self._log.window(now), "Filters": ""}
             answer = await self._execute("GetAdminLog", body, "the log")
         entries = answer.get("entries")
-        return self._log.accept(
+        logged = self._log.accept(
             entries if isinstance(entries, list) else [], now, self._elapsed_ms(now)
         )
+        return sorted([*self._with_units(logged), *self._derived()], key=lambda e: e.t)
+
+    def _derived(self) -> list[AnyEvent]:
+        """What the last two frames show that the log does not say, once per frame."""
+        if not self._frames or self._frames[-1] is self._derived_from:
+            return []
+        self._derived_from = self._frames[-1]
+        previous = self._frames[-2] if len(self._frames) > 1 else None
+        return derive_events(previous, self._frames[-1])
+
+    def _with_units(self, events: list[AnyEvent]) -> list[AnyEvent]:
+        """Squad chat lines say nothing of the squad; the latest frame knows it."""
+        if not self._frames:
+            return events
+        units = {p.id: p.unit for p in self._frames[-1].players}
+        return [
+            dataclasses.replace(event, unit=units.get(event.player.id, ""))
+            if isinstance(event, Chat) and event.channel.value == "unit"
+            else event
+            for event in events
+        ]
 
     def _elapsed_ms(self, now: float) -> int:
         """Recording clock: frames and events share it, starting at the first read."""

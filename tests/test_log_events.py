@@ -13,6 +13,7 @@ from lamacast.model import (
     GameMode,
     Kick,
     Kill,
+    LogLine,
     MatchEnd,
     MatchStart,
     Side,
@@ -118,11 +119,16 @@ def test_match_start_and_end() -> None:
         "VOTESYS: Vote [3] completed. Result: PVR_Kick_Abuse",
         "MESSAGE: player [Yato], content [hello]",
         "SOMETHING NEW THE GAME ADDED",
-        "",
     ],
 )
-def test_lines_we_do_not_model_are_none(body: str) -> None:
-    assert parse(body) is None
+def test_lines_we_do_not_model_are_kept_as_written(body: str) -> None:
+    event = parse(body)
+    assert isinstance(event, LogLine)
+    assert event.text == body
+
+
+def test_an_empty_line_says_nothing() -> None:
+    assert parse("") is None
 
 
 def line(i: int) -> str:
@@ -172,7 +178,7 @@ def test_unreadable_entries_do_not_stop_the_stream() -> None:
         {"message": "no bracket here"},
         entry(line(1), 101),
     ]
-    assert seconds_of(LogPoller().accept(entries, 0, 0)) == [101]
+    assert seconds_of(LogPoller().accept(entries, 0, 0)) == [100, 101]
 
 
 def test_event_times_keep_their_gaps_and_end_at_now() -> None:

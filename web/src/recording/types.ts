@@ -79,4 +79,13 @@ export const EVENT_TYPES = new Set([
   'ban',
   'match_start',
   'match_end',
+  'role_change',
+  'unit_switch',
+  'unit_created',
+  'unit_disbanded',
+  'level_up',
+  'player_score',
+  'objective',
+  'warmup_end',
+  'log',
 ])

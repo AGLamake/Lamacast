@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from lamacast.model import GameMode, Side
+from lamacast.model import GameMode, LogLine, Side
 from lamacast.sources import CommandNotAllowedError, RconSource, SourceAuthError, SourceError
 from lamacast.sources.guard import ReadOnlyRcon, check_allowed
 from tests.fake_rcon import FakeRconServer
@@ -227,10 +227,54 @@ def test_log_window_grows_with_the_time_since_the_last_poll(fake_rcon: FakeRconS
     assert spans == [10, 40]
 
 
-def test_unrecognised_log_lines_do_not_break_the_source(fake_rcon: FakeRconServer) -> None:
+def test_unrecognised_log_lines_are_kept_without_breaking_the_source(
+    fake_rcon: FakeRconServer,
+) -> None:
     fake_rcon.admin_log["entries"].insert(
         0,
         {"timestamp": "x", "message": "[1 ms (1768744429)] VOTESYS: Vote [3] completed. Result: X"},
     )
     events = run(lambda s: s.read_events(), source_for(fake_rcon))
-    assert len(events) == 4
+    assert len(events) == 5
+    assert [e.text for e in events if isinstance(e, LogLine)] == [
+        "VOTESYS: Vote [3] completed. Result: X"
+    ]
+
+
+def test_changes_between_frames_become_log_events_once(fake_rcon: FakeRconServer) -> None:
+    async def watch(source: RconSource) -> tuple[list[Any], list[Any], list[Any]]:
+        await source.read_frame()
+        first = await source.read_events()
+        fake_rcon.players["players"][0]["role"] = 12
+        fake_rcon.players["players"][0]["level"] += 1
+        await source.read_frame()
+        second = await source.read_events()
+        return first, second, await source.read_events()
+
+    first, second, again = run(watch, source_for(fake_rcon))
+    assert not [e for e in first if type(e).__name__ in ("RoleChange", "LevelUp")]
+    kinds = [type(e).__name__ for e in second]
+    assert kinds.count("RoleChange") == 1
+    assert kinds.count("LevelUp") == 1
+    assert not [e for e in again if type(e).__name__ in ("RoleChange", "LevelUp")]
+
+
+def test_squad_chat_knows_the_squad_of_the_speaker(fake_rcon: FakeRconServer) -> None:
+    speaker = fake_rcon.players["players"][0]
+    speaker["platoon"] = "CHARLIE"
+    fake_rcon.admin_log["entries"] = [
+        {
+            "timestamp": "x",
+            "message": (
+                f"[1 ms (1768744430)] CHAT[Unit][{speaker['name']}({'Allies'}/{speaker['iD']})]: "
+                "hello"
+            ),
+        }
+    ]
+
+    async def chat(source: RconSource) -> list[Any]:
+        await source.read_frame()
+        return await source.read_events()
+
+    [event] = [e for e in run(chat, source_for(fake_rcon)) if type(e).__name__ == "Chat"]
+    assert event.unit == "CHARLIE"

@@ -1,6 +1,7 @@
-"""Turn one admin log line into a model event; lines we do not model give None."""
+"""Turn one admin log line into a model event; a line we do not model is kept as it is."""
 
 import re
+from typing import Any
 
 from hllrcon.admin_logs import (
     HLLAdminLog,
@@ -28,6 +29,7 @@ from lamacast.model import (
     Disconnect,
     Kick,
     Kill,
+    LogLine,
     MatchEnd,
     MatchStart,
     PlayerRef,
@@ -49,11 +51,13 @@ def split_line(message: str) -> tuple[int, str] | None:
 
 def parse_event(seconds: int, body: str, t: int) -> AnyEvent | None:
     """The event of a line written at server time `seconds`, placed at `t` ms of the recording."""
+    if not body.strip():
+        return None
+    when: dict[str, Any] = {"t": t, "at": seconds * 1000}
     try:
         log = HLLAdminLog.parse(f"[0 ms ({seconds})] {body}")
     except ValueError:
-        return None
-    when = {"t": t, "at": seconds * 1000}
+        return LogLine(**when, text=body)
     match log:
         case HLLPlayerKillAdminLog() | HLLPlayerTeamKillAdminLog():
             return Kill(
@@ -103,7 +107,7 @@ def parse_event(seconds: int, body: str, t: int) -> AnyEvent | None:
                 axis_score=log.axis_score,
             )
         case _:
-            return None  # votes, messages to players and anything the game adds later
+            return LogLine(**when, text=body)  # votes, messages to players, whatever the game adds
 
 
 def side(name: str) -> Side:

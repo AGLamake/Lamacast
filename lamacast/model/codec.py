@@ -14,9 +14,18 @@ from lamacast.model.events import (
     Disconnect,
     Kick,
     Kill,
+    LevelUp,
+    LogLine,
     MatchEnd,
     MatchStart,
+    ObjectiveCaptured,
+    PlayerScore,
+    RoleChange,
     TeamSwitch,
+    UnitCreated,
+    UnitDisbanded,
+    UnitSwitch,
+    WarmupEnded,
 )
 from lamacast.model.frame import Frame
 from lamacast.model.players import Player, PlayerRef, Position, Score, Side
@@ -112,6 +121,25 @@ def player_from_dict(data: Json) -> Player:
     )
 
 
+def score_to_dict(score: Score) -> Json:
+    return {
+        "combat": score.combat,
+        "offense": score.offense,
+        "defense": score.defense,
+        "support": score.support,
+    }
+
+
+@_malformed
+def score_from_dict(data: Json) -> Score:
+    return Score(
+        combat=int(data.get("combat", 0)),
+        offense=int(data.get("offense", 0)),
+        defense=int(data.get("defense", 0)),
+        support=int(data.get("support", 0)),
+    )
+
+
 def ref_to_dict(ref: PlayerRef) -> Json:
     return {"id": ref.id, "name": ref.name, "side": ref.side.value}
 
@@ -193,6 +221,7 @@ def event_to_dict(event: AnyEvent) -> Json:
                 "player": ref_to_dict(event.player),
                 "channel": event.channel.value,
                 "text": event.text,
+                "unit": event.unit,
             }
         case Connect() | Disconnect():
             data["player"] = ref_to_dict(event.player)
@@ -211,6 +240,25 @@ def event_to_dict(event: AnyEvent) -> Json:
                 "allied_score": event.allied_score,
                 "axis_score": event.axis_score,
             }
+        case RoleChange() | UnitSwitch() | LevelUp():
+            data |= {"player": ref_to_dict(event.player), "old": event.old, "new": event.new}
+        case UnitCreated() | UnitDisbanded():
+            data |= {"side": event.side.value, "unit": event.unit}
+        case PlayerScore():
+            data |= {
+                "player": ref_to_dict(event.player),
+                "score": score_to_dict(event.score),
+                "kills": event.kills,
+                "deaths": event.deaths,
+            }
+        case ObjectiveCaptured():
+            data |= {
+                "side": event.side.value,
+                "allied_score": event.allied_score,
+                "axis_score": event.axis_score,
+            }
+        case LogLine():
+            data["text"] = event.text
     return data
 
 
@@ -238,6 +286,7 @@ def event_from_dict(data: Json) -> AnyEvent | None:
                 player=ref_from_dict(data["player"]),
                 channel=ChatChannel(data["channel"]),
                 text=str(data["text"]),
+                unit=str(data.get("unit", "")),
             )
         case "connect":
             return Connect(t=t, at=at, player=ref_from_dict(data["player"]))
@@ -261,6 +310,55 @@ def event_from_dict(data: Json) -> AnyEvent | None:
             return Ban(t=t, at=at, name=str(data["name"]), reason=str(data.get("reason", "")))
         case "match_start":
             return MatchStart(t=t, at=at, map_name=str(data["map"]), mode=_mode(data.get("mode")))
+        case "role_change":
+            return RoleChange(
+                t=t,
+                at=at,
+                player=ref_from_dict(data["player"]),
+                old=str(data["old"]),
+                new=str(data["new"]),
+            )
+        case "unit_switch":
+            return UnitSwitch(
+                t=t,
+                at=at,
+                player=ref_from_dict(data["player"]),
+                old=str(data["old"]),
+                new=str(data["new"]),
+            )
+        case "level_up":
+            return LevelUp(
+                t=t,
+                at=at,
+                player=ref_from_dict(data["player"]),
+                old=int(data["old"]),
+                new=int(data["new"]),
+            )
+        case "unit_created":
+            return UnitCreated(t=t, at=at, side=_side(data.get("side")), unit=str(data["unit"]))
+        case "unit_disbanded":
+            return UnitDisbanded(t=t, at=at, side=_side(data.get("side")), unit=str(data["unit"]))
+        case "player_score":
+            return PlayerScore(
+                t=t,
+                at=at,
+                player=ref_from_dict(data["player"]),
+                score=score_from_dict(data["score"]),
+                kills=int(data.get("kills", 0)),
+                deaths=int(data.get("deaths", 0)),
+            )
+        case "objective":
+            return ObjectiveCaptured(
+                t=t,
+                at=at,
+                side=_side(data.get("side")),
+                allied_score=int(data.get("allied_score", 0)),
+                axis_score=int(data.get("axis_score", 0)),
+            )
+        case "warmup_end":
+            return WarmupEnded(t=t, at=at)
+        case "log":
+            return LogLine(t=t, at=at, text=str(data["text"]))
         case _:
             return MatchEnd(
                 t=t,

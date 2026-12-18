@@ -1,0 +1,73 @@
+-- Captured and exported using HLL Log Utilities v2.3.0
+19:04:42 - Sun, Nov 29	TEAM KILL           	Player 1 (Axis/76561198000000001) -> Player 2 (Axis/00000000000000000000000000000002) with FLAMMENWERFER 41
+19:04:43 - Sun, Nov 29	TEAM KILL           	Player 3 (Axis/76561198000000003) -> Player 4 (Axis/76561198000000004) with FELDSPATEN
+19:04:43 - Sun, Nov 29	ROLE CHANGED        	Player 5 (Allies/76561198000000005) changed role: Rifleman -> Crewman
+19:04:43 - Sun, Nov 29	UNIT SWITCHED       	Player 5 (Allies/76561198000000005): None -> ABLE
+19:04:48 - Sun, Nov 29	CONNECTED           	Player 6 (76561198000000006)
+19:04:48 - Sun, Nov 29	ROLE CHANGED        	Player 7 (Allies/76561198000000007) changed role: Rifleman -> AntiTank
+19:04:48 - Sun, Nov 29	UNIT SWITCHED       	Player 8 (Allies/76561198000000008): None -> CHARLIE
+19:04:51 - Sun, Nov 29	SUICIDE             	Player 4 (Axis/76561198000000004)
+19:04:51 - Sun, Nov 29	SUICIDE             	Player 9 (Axis/76561198000000009)
+19:04:51 - Sun, Nov 29	SUICIDE             	Player 2 (Axis/00000000000000000000000000000002)
+19:04:56 - Sun, Nov 29	CHAT[Axis]          	Player 4: message (76561198000000004)
+19:05:00 - Sun, Nov 29	TEAM KILL           	Player 10 (Axis/76561198000000010) -> Player 11 (Axis/0000000000000000000000000000000b) with M43 STIELHANDGRANATE
+19:05:00 - Sun, Nov 29	TEAM KILL           	Player 10 (Axis/76561198000000010) -> Player 12 (Axis/0000000000000000000000000000000c) with M43 STIELHANDGRANATE
+19:05:00 - Sun, Nov 29	TEAM SWITCHED       	Player 6 (76561198000000006): None -> Axis
+19:05:00 - Sun, Nov 29	ROLE CHANGED        	Player 13 (Axis/76561198000000013) changed role: Rifleman -> Spotter
+19:05:00 - Sun, Nov 29	UNIT SWITCHED       	Player 13 (Axis/76561198000000013): None -> NEGAT
+19:05:00 - Sun, Nov 29	UNIT CREATED        	Unit NEGAT created on team Axis
+19:05:06 - Sun, Nov 29	SUICIDE             	Player 12 (Axis/0000000000000000000000000000000c)
+19:05:10 - Sun, Nov 29	ROLE CHANGED        	Player 6 (Axis/76561198000000006) changed role: Rifleman -> Sniper
+19:05:10 - Sun, Nov 29	UNIT SWITCHED       	Player 6 (Axis/76561198000000006): None -> NEGAT
+19:05:10 - Sun, Nov 29	DISCONNECTED        	Player 14 (76561198000000014)
+19:05:10 - Sun, Nov 29	PLAYER SCORE        	Player 14 (76561198000000014): 0 C, 0 O, 40 D, 25 S (KD: 0/0)
+19:05:10 - Sun, Nov 29	TEAM SWITCHED       	Player 14 (76561198000000014): Axis -> None
+19:05:18 - Sun, Nov 29	DISCONNECTED        	Player 15 (76561198000000015)
+19:05:18 - Sun, Nov 29	PLAYER SCORE        	Player 15 (76561198000000015): 0 C, 0 O, 40 D, 0 S (KD: 0/0)
+19:05:18 - Sun, Nov 29	TEAM SWITCHED       	Player 15 (76561198000000015): Axis -> None
+19:05:24 - Sun, Nov 29	CONNECTED           	Player 16 (76561198000000016)
+19:05:28 - Sun, Nov 29	TEAM SWITCHED       	Player 16 (76561198000000016): None -> Axis
+19:05:28 - Sun, Nov 29	UNIT CREATED        	Unit OPTION created on team Axis
+19:05:39 - Sun, Nov 29	CHAT[Allies]        	Player 17: message (76561198000000017)
+19:05:49 - Sun, Nov 29	CONNECTED           	Player 14 (76561198000000014)
+19:05:49 - Sun, Nov 29	OBJECTIVE CAPTURED  	Axis captured an objective: ALLIED (2 - 3) AXIS
+19:05:51 - Sun, Nov 29	UNIT CREATED        	Unit PREP created on team Axis
+19:06:08 - Sun, Nov 29	CONNECTED           	Player 15 (76561198000000015)
+19:06:41 - Sun, Nov 29	KILL                	Player 18 (Axis/00000000000000000000000000000012) -> Player 19 (Allies/76561198000000019) with GEWEHR 43
+19:06:56 - Sun, Nov 29	CHAT[Allies]        	Player 20: message (00000000000000000000000000000014)
+19:06:56 - Sun, Nov 29	UNIT DISBANDED      	Unit LOVE disbanded on team Allies
+19:07:07 - Sun, Nov 29	KILL                	Player 21 (Axis/76561198000000021) -> Player 22 (Allies/76561198000000022) with COAXIAL MG34 [Sd.Kfz.161 Panzer IV]
+19:07:20 - Sun, Nov 29	KILL                	Player 23 (Allies/76561198000000023) -> Player 15 (Axis/76561198000000015) with MOSIN NAGANT 91/30
+19:07:24 - Sun, Nov 29	KILL                	Player 14 (Axis/76561198000000014) -> Player 24 (Allies/00000000000000000000000000000018) with KARABINER 98K
+19:07:35 - Sun, Nov 29	UNIT CREATED        	Unit LOVE created on team Allies
+19:07:57 - Sun, Nov 29	CHAT[Axis]          	Player 25: message (76561198000000025)
+19:09:35 - Sun, Nov 29	CAMERA ENTERED      	Player 26 (Axis/76561198000000026) entered admin cam
+19:10:06 - Sun, Nov 29	CHAT[Axis]          	Player 25: message (76561198000000025)
+19:10:18 - Sun, Nov 29	UNIT DISBANDED      	Unit GEORGE disbanded on team Allies
+19:10:24 - Sun, Nov 29	CHAT[Axis]          	Player 9: message (76561198000000009)
+19:10:57 - Sun, Nov 29	MATCH STARTED       	MATCH START Kharkov Warfare
+19:10:57 - Sun, Nov 29	UNIT DISBANDED      	Unit BAKER disbanded on team Allies
+19:10:57 - Sun, Nov 29	UNIT DISBANDED      	Unit BAKER disbanded on team Axis
+19:10:57 - Sun, Nov 29	LEVELUP             	Player 27 (0000000000000000000000000000001b) (76561198000000027) leveled up: 1 -> 198
+19:11:18 - Sun, Nov 29	LEVELUP             	Player 6 (76561198000000006) leveled up: 1 -> 142
+19:11:37 - Sun, Nov 29	CHAT[Allies]        	Player 25: message (76561198000000025)
+19:11:48 - Sun, Nov 29	CHAT[Allies]        	Player 11: message (0000000000000000000000000000000b)
+19:12:38 - Sun, Nov 29	CAMERA ENTERED      	Player 26 (Allies/76561198000000026) entered admin cam
+19:14:01 - Sun, Nov 29	WARMUP ENDED        	WARMUP ENDED
+19:16:36 - Sun, Nov 29	OBJECTIVE CAPTURED  	Axis captured an objective: ALLIED (2 - 3) AXIS
+19:22:26 - Sun, Nov 29	CHAT[Axis][CHARLIE] 	Player 28: message (0000000000000000000000000000001c)
+19:23:30 - Sun, Nov 29	CHAT[Axis][CHARLIE] 	Player 28: message (0000000000000000000000000000001c)
+19:25:49 - Sun, Nov 29	CHAT[Axis][CHARLIE] 	Player 28: message (0000000000000000000000000000001c)
+19:50:18 - Sun, Nov 29	CHAT[Axis][CHARLIE] 	Player 28: message (0000000000000000000000000000001c)
+20:07:28 - Sun, Nov 29	OBJECTIVE CAPTURED  	Axis captured an objective: ALLIED (1 - 4) AXIS
+20:10:20 - Sun, Nov 29	DISCONNECTED        	Player 29 (76561198000000029)
+20:10:20 - Sun, Nov 29	PLAYER SCORE        	Player 29 (76561198000000029): 567 C, 640 O, 320 D, 921 S (KD: 7/15)
+20:17:39 - Sun, Nov 29	OBJECTIVE CAPTURED  	Allies captured an objective: ALLIED (2 - 3) AXIS
+20:25:54 - Sun, Nov 29	CHAT[Allies][OPTION]	Player 30: message (76561198000000030)
+20:31:10 - Sun, Nov 29	LEVELUP             	Player 23 (76561198000000023) leveled up: 101 -> 102
+20:31:18 - Sun, Nov 29	LEVELUP             	Player 9 (76561198000000009) leveled up: 302 -> 303
+20:40:00 - Sun, Nov 29	DISCONNECTED        	Player 29 (76561198000000029)
+20:40:00 - Sun, Nov 29	PLAYER SCORE        	Player 29 (76561198000000029): 0 C, 180 O, 240 D, 372 S (KD: 7/21)
+20:40:57 - Sun, Nov 29	MATCH ENDED         	MATCH ENDED `Kharkov` ALLIED (1 - 4) AXIS
+20:42:37 - Sun, Nov 29	CAMERA EXITED       	Player 26 (Allies/76561198000000026) exited admin cam
+20:42:40 - Sun, Nov 29	MATCH STARTED       	MATCH START Kharkov Warfare

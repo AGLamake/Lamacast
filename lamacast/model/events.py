@@ -1,10 +1,10 @@
-"""Things that happen during a match: kills, chat, joins, match start and end."""
+"""Things that happen during a match: kills, chat, joins, squads, score, match start and end."""
 
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import ClassVar
 
-from lamacast.model.players import PlayerRef, Side
+from lamacast.model.players import PlayerRef, Score, Side
 from lamacast.model.session import GameMode
 
 
@@ -37,6 +37,7 @@ class Chat(Event):
     player: PlayerRef
     channel: ChatChannel
     text: str
+    unit: str = ""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -100,8 +101,98 @@ class MatchEnd(Event):
     axis_score: int
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RoleChange(Event):
+    type: ClassVar[str] = "role_change"
+    player: PlayerRef
+    old: str
+    new: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UnitSwitch(Event):
+    """An empty `old` or `new` means no squad."""
+
+    type: ClassVar[str] = "unit_switch"
+    player: PlayerRef
+    old: str
+    new: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UnitCreated(Event):
+    type: ClassVar[str] = "unit_created"
+    side: Side
+    unit: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UnitDisbanded(Event):
+    type: ClassVar[str] = "unit_disbanded"
+    side: Side
+    unit: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LevelUp(Event):
+    type: ClassVar[str] = "level_up"
+    player: PlayerRef
+    old: int
+    new: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PlayerScore(Event):
+    """What a player had when they left or the match ended."""
+
+    type: ClassVar[str] = "player_score"
+    player: PlayerRef
+    score: Score
+    kills: int
+    deaths: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ObjectiveCaptured(Event):
+    type: ClassVar[str] = "objective"
+    side: Side
+    allied_score: int
+    axis_score: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class WarmupEnded(Event):
+    type: ClassVar[str] = "warmup_end"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LogLine(Event):
+    """A server log line we do not model, kept as the server wrote it so that none is lost."""
+
+    type: ClassVar[str] = "log"
+    text: str
+
+
 AnyEvent = (
-    Kill | Chat | Connect | Disconnect | TeamSwitch | AdminCam | Kick | Ban | MatchStart | MatchEnd
+    Kill
+    | Chat
+    | Connect
+    | Disconnect
+    | TeamSwitch
+    | AdminCam
+    | Kick
+    | Ban
+    | MatchStart
+    | MatchEnd
+    | RoleChange
+    | UnitSwitch
+    | UnitCreated
+    | UnitDisbanded
+    | LevelUp
+    | PlayerScore
+    | ObjectiveCaptured
+    | WarmupEnded
+    | LogLine
 )
 
 EVENT_TYPES: dict[str, type[Event]] = {
@@ -117,5 +208,14 @@ EVENT_TYPES: dict[str, type[Event]] = {
         Ban,
         MatchStart,
         MatchEnd,
+        RoleChange,
+        UnitSwitch,
+        UnitCreated,
+        UnitDisbanded,
+        LevelUp,
+        PlayerScore,
+        ObjectiveCaptured,
+        WarmupEnded,
+        LogLine,
     )
 }
