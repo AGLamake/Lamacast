@@ -25,5 +25,21 @@
     },
     "frame": "frame ms",
     "mode": "Mode"
+  },
+  "file": {
+    "drop": "Drop a recording here, or",
+    "choose": "Choose a .lcast file",
+    "loading": "Opening…",
+    "private": "The file is read in your browser and is not uploaded anywhere.",
+    "close": "Close",
+    "time": "Time in the match",
+    "cutOff": "The recording was cut off",
+    "error": {
+      "url": "This address cannot be opened.",
+      "network": "Could not download the recording.",
+      "http": "The server did not give the recording.",
+      "version": "This recording is newer than Lamacast: please update.",
+      "format": "This is not a Lamacast recording or it is damaged."
+    }
   }
 }

@@ -27,3 +27,13 @@ the same files and expected streams as the Python reader, in `tests/fixtures/lca
 markers, with zoom, drag and a centre button. Camera and drawing live outside React; a frame is
 drawn only when something changed and the tab is visible. `npm run dev` also serves the map
 pictures of the prototype from `/maps/`; without a picture the map is drawn on a plain background.
+
+## Opening a recording
+
+The page opens a `.lcast` file in two ways:
+
+- pick a file or drop it on the page: it is read in the browser and nothing is uploaded;
+- `?url=https://host/match.lcast`: the page downloads that address (http and https only, no cookies,
+  no referrer). The host has to allow cross-origin requests.
+
+`?demo` shows the demo map with moving players instead.

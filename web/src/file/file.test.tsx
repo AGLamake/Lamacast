@@ -1,0 +1,114 @@
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { I18nextProvider } from 'react-i18next'
+import { App } from '../App'
+import i18n from '../i18n'
+
+const FIXTURES = resolve(dirname(fileURLToPath(import.meta.url)), '../../../tests/fixtures/lcast')
+const bytes = (name: string) => new Uint8Array(readFileSync(resolve(FIXTURES, name)))
+
+function renderApp() {
+  return render(
+    <I18nextProvider i18n={i18n}>
+      <App />
+    </I18nextProvider>,
+  )
+}
+
+function choose(name: string, content: Uint8Array = bytes(name)) {
+  const input = screen.getByTestId('recording-input')
+  return userEvent.upload(input, new File([content as BlobPart], name))
+}
+
+beforeEach(async () => {
+  localStorage.clear()
+  history.replaceState(null, '', '/')
+  await i18n.changeLanguage('en')
+  Object.defineProperty(HTMLCanvasElement.prototype, 'clientWidth', {
+    configurable: true,
+    value: 800,
+  })
+  Object.defineProperty(HTMLCanvasElement.prototype, 'clientHeight', {
+    configurable: true,
+    value: 600,
+  })
+})
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('file mode', () => {
+  it('opens a recording from the disk and shows the match', async () => {
+    renderApp()
+    await choose('warfare.lcast')
+    expect(await screen.findByText('warfare.lcast')).toBeInTheDocument()
+    expect(screen.getByText(/Test server/)).toBeInTheDocument()
+    const slider = await screen.findByRole('slider', { name: 'Time in the match' })
+    await waitFor(() => expect(slider).toHaveAttribute('max', '61000'))
+  })
+
+  it('makes no network request while opening a file', async () => {
+    const fetched = vi.spyOn(globalThis, 'fetch')
+    const sockets = vi.spyOn(globalThis, 'WebSocket')
+    const xhr = vi.spyOn(XMLHttpRequest.prototype, 'open')
+    const beacon = vi.fn()
+    Object.defineProperty(navigator, 'sendBeacon', { configurable: true, value: beacon })
+    renderApp()
+    await choose('warfare.lcast')
+    await screen.findByRole('slider', { name: 'Time in the match' })
+    await act(async () => {})
+    expect(fetched).not.toHaveBeenCalled()
+    expect(sockets).not.toHaveBeenCalled()
+    expect(xhr).not.toHaveBeenCalled()
+    expect(beacon).not.toHaveBeenCalled()
+  })
+
+  it('says so when the file is not a recording', async () => {
+    renderApp()
+    await choose('x.lcast', new TextEncoder().encode('not a recording'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('not a Lamacast recording')
+  })
+
+  it('asks to update for a newer recording', async () => {
+    renderApp()
+    await choose('newer.lcast')
+    expect(await screen.findByRole('alert')).toHaveTextContent('please update')
+  })
+
+  it('goes back to the start page with Close', async () => {
+    renderApp()
+    await choose('conquest.lcast')
+    await userEvent.click(await screen.findByRole('button', { name: 'Close' }))
+    expect(
+      screen.getByText('The file is read in your browser and is not uploaded anywhere.'),
+    ).toBeInTheDocument()
+  })
+
+  it('opens a recording given as ?url=', async () => {
+    history.replaceState(null, '', '/?url=https%3A%2F%2Fa.example%2Fmatch.lcast')
+    const fetched = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => Promise.resolve(new Response(bytes('warfare.lcast') as BlobPart)))
+    renderApp()
+    expect(await screen.findByText('match.lcast')).toBeInTheDocument()
+    expect(fetched).toHaveBeenCalledTimes(1)
+    expect(String(fetched.mock.calls[0][0])).toBe('https://a.example/match.lcast')
+  })
+
+  it('reports an address it will not open, without fetching', async () => {
+    history.replaceState(null, '', '/?url=javascript%3Aalert(1)')
+    const fetched = vi.spyOn(globalThis, 'fetch')
+    renderApp()
+    expect(await screen.findByRole('alert')).toHaveTextContent('cannot be opened')
+    expect(fetched).not.toHaveBeenCalled()
+  })
+
+  it('reports a failed download', async () => {
+    history.replaceState(null, '', '/?url=https%3A%2F%2Fa.example%2Fgone.lcast')
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('no', { status: 404 }))
+    renderApp()
+    expect(await screen.findByRole('alert')).toHaveTextContent('did not give the recording')
+  })
+})

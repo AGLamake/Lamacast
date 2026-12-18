@@ -19,3 +19,22 @@ if (typeof HTMLCanvasElement !== 'undefined') {
     disconnect() {}
   } as unknown as typeof ResizeObserver
 }
+
+// jsdom's Blob cannot be streamed, which the recording reader needs to unpack a block.
+if (typeof Blob !== 'undefined' && !Blob.prototype.stream) {
+  Blob.prototype.stream = function stream(this: Blob) {
+    return new ReadableStream<Uint8Array<ArrayBuffer>>({
+      start: (controller) =>
+        new Promise<void>((done, fail) => {
+          const reader = new FileReader()
+          reader.onload = () => {
+            controller.enqueue(new Uint8Array(reader.result as ArrayBuffer))
+            controller.close()
+            done()
+          }
+          reader.onerror = () => fail(reader.error)
+          reader.readAsArrayBuffer(this)
+        }),
+    })
+  }
+}
