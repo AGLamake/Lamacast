@@ -83,7 +83,7 @@ def log_kinds(directory: str) -> Dict[str, int]:
     """Строки админ-лога по типу: первое слово сообщения (KILL, CHAT, CONNECTED, MATCH...)."""
     kinds: Dict[str, int] = {}
     for rec in read_records(directory):
-        if rec.get("c") == "GetAdminLog" and isinstance(rec.get("b"), list):
+        if rec.get("c") == "GetAdminLogNew" and isinstance(rec.get("b"), list):
             for entry in rec["b"]:
                 words = str(entry.get("message", "?")).replace(":", " ").replace("[", " ").split()
                 kind = words[0] if words else "?"

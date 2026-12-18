@@ -25,6 +25,7 @@ from typing import Any, Callable, Deque, Dict, Optional, Set, Tuple
 
 MAGIC = 0xDE450508
 RESPONSE_TIMEOUT = 20.0
+SPLIT_DEBOUNCE = 15.0  # лог и сессия показывают один и тот же рестарт с разницей в секунды
 
 # Команда -> разрешённые аргументы (None — любые). Всё остальное не уйдёт на сервер.
 ALLOWED: Dict[str, Optional[Set[str]]] = {
@@ -147,6 +148,14 @@ class RconConnection:
         return b"".join(chunks)
 
 
+def encode_line(record: Dict[str, Any]) -> bytes:
+    """Одна JSON-строка. Обрывок суррогатной пары в имени игрока не должен ронять запись."""
+    try:
+        return (json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+    except UnicodeEncodeError:
+        return (json.dumps(record, ensure_ascii=True, separators=(",", ":")) + "\n").encode("ascii")
+
+
 class HourlyWriter:
     """Пишет JSON-строки в gzip-файлы по часам; после каждой записи данные сброшены на диск."""
 
@@ -164,9 +173,8 @@ class HourlyWriter:
             self.close()
             self._file = gzip.open(os.path.join(self.directory, name), "ab", 6)
             self._name = name
-        line = json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n"
         assert self._file is not None
-        self._file.write(line.encode("utf-8"))
+        self._file.write(encode_line(record))
         self._file.flush()
 
     def set_prefix(self, prefix: str) -> None:
@@ -253,12 +261,19 @@ class Collector:
         self.last_ok = 0.0
         self.disk_low = False
         self.due: Dict[str, float] = {}
+        self.write_errors = 0
+        self.job_errors: Dict[str, int] = {}
+        self.job_error_logged: Dict[str, float] = {}
+        self.last_split = 0.0
 
     def event(self, kind: str, **data: Any) -> None:
         record = {"t": time.time(), "event": kind}
         record.update(data)
-        self.events.write(json.dumps(record, ensure_ascii=False) + "\n")
-        self.events.flush()
+        try:
+            self.events.write(encode_line(record).decode("utf-8"))
+            self.events.flush()
+        except OSError as exc:
+            log.error("events.jsonl: %s", exc)
         log.info("%s %s", kind, data if data else "")
 
     def run(self) -> None:
@@ -270,9 +285,6 @@ class Collector:
             except LoginError as exc:
                 self.login_failures += 1
                 self.event("login_failed", error=str(exc), count=self.login_failures)
-                if self.login_failures >= 10:
-                    self.event("giving_up", reason="login rejected 10 times")
-                    break
                 self.sleep_backoff()
             except NotAllowedError:
                 raise
@@ -319,9 +331,35 @@ class Collector:
             for name, every, job in jobs:
                 if now >= self.due.get(name, 0.0):
                     self.due[name] = now + every
-                    job()
-            self.heartbeat(now)
+                    self.run_job(name, job)
+            self.run_job("heartbeat", lambda: self.heartbeat(now))
             time.sleep(0.05)
+
+    def run_job(self, name: str, job: Callable[[], None]) -> None:
+        """Сбой одного запроса (мусор в ответе, ошибка записи) не должен останавливать остальные."""
+        try:
+            job()
+        except (OSError, LoginError, NotAllowedError):
+            raise
+        except Exception as exc:  # noqa: BLE001
+            self.job_error(name, exc)
+
+    def write_raw(self, record: Dict[str, Any], now: float) -> None:
+        """Ошибка диска не должна выглядеть как обрыв связи: пишем дальше, когда место появится."""
+        try:
+            self.raw.write(record, now)
+        except OSError as exc:
+            self.raw.close()
+            self.write_errors += 1
+            self.job_error("write", exc)
+
+    def job_error(self, name: str, exc: BaseException) -> None:
+        self.job_errors[name] = self.job_errors.get(name, 0) + 1
+        now = time.time()
+        if now - self.job_error_logged.get(name, 0.0) >= 60:
+            self.job_error_logged[name] = now
+            self.event("job_error", job=name, error="%s: %s" % (type(exc).__name__, exc),
+                       count=self.job_errors[name])
 
     def fetch(self, command: str, arg: str = "", span: int = 0) -> Any:
         assert self.conn is not None
@@ -335,7 +373,7 @@ class Collector:
             self.watch_session(body)  # до записи: первый кадр нового матча идёт в новый файл
         if command == "GetServerInformation" and arg == "players" and self.disk_low:
             return body
-        self.raw.write({"t": started, "c": command, "a": arg, "s": reply.get("statusCode"),
+        self.write_raw({"t": started, "c": command, "a": arg, "s": reply.get("statusCode"),
                         "ms": round((time.time() - started) * 1000), "b": body}, started)
         return body
 
@@ -348,25 +386,31 @@ class Collector:
         else:
             span = max(span, self.args.log_first_window)
         reply = self.conn.query("GetAdminLog", "", span)
-        body = parse_body(reply)
-        entries = body.get("entries") if isinstance(body, dict) else None
-        fresh = self.dedupe.fresh(entries, started)
         self.counts["GetAdminLog"] = self.counts.get("GetAdminLog", 0) + 1
         self.last_ok = self.last_log_ok = time.time()
-        if entries is None:
-            self.raw.write({"t": started, "c": "GetAdminLog", "a": "", "s": reply.get("statusCode"),
-                            "b": body}, started)
+        body = parse_body(reply)
+        entries = body.get("entries") if isinstance(body, dict) else None
+        status = reply.get("statusCode")
+        if not entries:
+            if entries is None:  # ошибка сервера или непонятный ответ: сохраняем как есть
+                self.write_raw({"t": started, "c": "GetAdminLog", "a": "", "s": status, "b": body},
+                               started)
             return
+        # Окно целиком, без отбора: страховка на случай, если отбор повторов ошибётся.
+        self.write_raw({"t": started, "c": "GetAdminLog", "a": "window", "s": status,
+                        "span": span, "b": entries}, started)
+        fresh = self.dedupe.fresh(entries, started)
         self.watch_log(fresh)
         if fresh:
-            self.raw.write({"t": started, "c": "GetAdminLog", "a": "", "s": reply.get("statusCode"),
-                            "span": span, "b": fresh}, started)
+            self.write_raw({"t": started, "c": "GetAdminLogNew", "a": "", "s": status,
+                            "b": fresh}, started)
 
     def watch_log(self, entries: list) -> None:
         """Рестарт из RCON-панели или смена карты оставляют в логе строку MATCH START."""
         for entry in entries:
             if str(entry.get("message", "")).upper().startswith("MATCH START"):
-                self.pending_split = "log: " + str(entry.get("message"))[:80]
+                if time.time() - self.last_split > SPLIT_DEBOUNCE:
+                    self.pending_split = "log: " + str(entry.get("message"))[:80]
                 self.due["session"] = 0.0
 
     def fetch_static(self) -> None:
@@ -395,10 +439,12 @@ class Collector:
         reason = self.pending_split
         if key != self.match_key:
             reason = reason or "map or mode changed"
-        reason = reason or restart
+        elif time.time() - self.last_split > SPLIT_DEBOUNCE:
+            reason = reason or restart
         if not reason:
             return
         self.pending_split = ""
+        self.last_split = time.time()
         self.match_key = key
         mode = str(body.get("gameMode"))
         self.modes_seen[mode] = self.modes_seen.get(mode, 0) + 1
@@ -437,6 +483,7 @@ class Collector:
         self.disk_low = low
         status = {"updated": now, "last_ok": self.last_ok, "free_mb": free_mb,
                   "modes_seen": self.modes_seen, "counts": self.counts,
+                  "job_errors": self.job_errors, "write_errors": self.write_errors,
                   "match": list(self.match_key) if self.match_key else None}
         tmp = os.path.join(self.args.out, "status.json.tmp")
         with open(tmp, "w", encoding="utf-8") as f:

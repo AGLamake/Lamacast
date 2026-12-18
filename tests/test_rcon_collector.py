@@ -59,6 +59,10 @@ class FakeServer:
             "playerCount": 2,
         }
         self.log: list[dict[str, str]] = [{"timestamp": "t1", "message": "KILL: a"}]
+        self.log_garbage = False
+        self.players_status = 200
+        self.player_name = "a"
+        self.stall_next_log = False
         self.thread = threading.Thread(target=self.serve, daemon=True)
         self.thread.start()
 
@@ -86,6 +90,11 @@ class FakeServer:
                 if number == 1 and self.drop_first_after and count > self.drop_first_after:
                     return
                 code, content = self.answer(name, body)
+                if name == "GetAdminLog" and self.stall_next_log:
+                    self.stall_next_log = False
+                    conn.sendall(struct.pack("<III", 0xDE450508, rid, 500))  # заголовок без тела
+                    time.sleep(5)
+                    return
                 reply = json.dumps(
                     {"statusCode": code, "statusMessage": "OK", "contentBody": content}
                 )
@@ -118,16 +127,16 @@ class FakeServer:
             if kind == "session":
                 return 200, json.dumps(self.session)
             if kind == "players":
-                player = {
-                    "iD": "1",
-                    "name": "a",
-                    "eosId": "SECRET-EOS",
-                    "worldPosition": {"x": 1.0, "y": 2.0, "z": 3.0},
-                }
+                if self.players_status != 200:
+                    return self.players_status, "internal error"
+                player = {"iD": "1", "name": self.player_name, "eosId": "SECRET-EOS",
+                          "worldPosition": {"x": 1.0, "y": 2.0, "z": 3.0}}
                 lost = {"iD": "2", "name": "b", "worldPosition": {"x": 0, "y": 0, "z": 0}}
                 return 200, json.dumps({"players": [player, lost]})
             return 200, json.dumps({"kind": kind})
         if name == "GetAdminLog":
+            if self.log_garbage:
+                return 200, "not json {"
             return 200, json.dumps({"entries": self.log})
         return 200, json.dumps({"ok": name})
 
@@ -207,7 +216,7 @@ def run_collector(server: FakeServer, out: Path, seconds: float, password: str =
     return collector
 
 
-def run_scripted(server: FakeServer, out: Path, steps: list[Any]) -> None:
+def run_scripted(server: FakeServer, out: Path, steps: list[Any]) -> Any:
     """Каждый шаг: подождать секунду-две и что-то поменять на сервере."""
     args = collect.parse_args(
         [
@@ -237,6 +246,7 @@ def run_scripted(server: FakeServer, out: Path, steps: list[Any]) -> None:
     collector.stop = True
     thread.join(timeout=15)
     assert not thread.is_alive()
+    return collector
 
 
 def match_events(out: Path) -> list[dict[str, Any]]:
@@ -244,7 +254,8 @@ def match_events(out: Path) -> list[dict[str, Any]]:
     return [e for e in map(json.loads, lines) if e["event"] == "match"]
 
 
-def test_each_match_gets_its_own_file(tmp_path: Path) -> None:
+def test_each_match_gets_its_own_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(collect, "SPLIT_DEBOUNCE", 0.5)
     server = FakeServer()
     out = tmp_path / "data"
 
@@ -265,7 +276,9 @@ def test_each_match_gets_its_own_file(tmp_path: Path) -> None:
     assert "tobruk_warfare-Warfare" in files[2]
 
 
-def test_remaining_time_jump_means_restart(tmp_path: Path) -> None:
+def test_remaining_time_jump_means_restart(tmp_path: Path,
+                                           monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(collect, "SPLIT_DEBOUNCE", 0.5)
     server = FakeServer()
     out = tmp_path / "data"
     server.session = {**server.session, "remainingMatchTime": 100}
@@ -283,7 +296,8 @@ def test_identical_log_lines_are_all_kept(tmp_path: Path) -> None:
     server.log = [twin, twin]
     out = tmp_path / "data"
     run_scripted(server, out, [])
-    lines = [e for r in summarize.read_records(str(out)) if r["c"] == "GetAdminLog" for e in r["b"]]
+    records = summarize.read_records(str(out))
+    lines = [e for r in records if r["c"] == "GetAdminLogNew" for e in r["b"]]
     assert len(lines) == 2
 
 
@@ -309,7 +323,8 @@ def test_full_run_survives_dropped_connection(tmp_path: Path) -> None:
     assert ("GetClientReferenceData", "AddMapToRotation") in commands
     players = next(r for r in records if r["a"] == "players")
     assert "eosId" not in players["b"]["players"][0]
-    assert sum(1 for r in records if r["c"] == "GetAdminLog") == 1  # повторы окон отброшены
+    assert sum(1 for r in records if r["c"] == "GetAdminLogNew") == 1  # повторы окон отброшены
+    assert sum(1 for r in records if r["a"] == "window") > 3  # окна сохранены целиком
 
     events = [json.loads(x) for x in (out / "events.jsonl").read_text().splitlines()]
     names = [e["event"] for e in events]
@@ -333,17 +348,102 @@ def test_password_is_never_written(tmp_path: Path) -> None:
         assert b"SECRET-EOS" not in data
 
 
-def test_wrong_password_gives_up(tmp_path: Path) -> None:
+def test_wrong_password_keeps_trying(tmp_path: Path) -> None:
     server = FakeServer()
     args = collect.parse_args(
         ["--host", "127.0.0.1", "--port", str(server.port), "--out", str(tmp_path)]
     )
     collector = collect.Collector(args, "wrong")
-    collector.sleep_backoff = lambda: None
+
+    def backoff() -> None:
+        if collector.login_failures >= 12:
+            collector.stop = True
+
+    collector.sleep_backoff = backoff
     collector.run()
     events = [json.loads(x)["event"] for x in (tmp_path / "events.jsonl").read_text().splitlines()]
-    assert events.count("login_failed") == 10
-    assert "giving_up" in events
+    assert events.count("login_failed") >= 12
+    assert "giving_up" not in events
+
+
+def test_garbage_in_one_reply_does_not_stop_the_rest(tmp_path: Path) -> None:
+    server = FakeServer()
+    server.log_garbage = True
+    server.players_status = 500
+    out = tmp_path / "data"
+    collector = run_scripted(server, out, [])
+    assert server.connections == 1  # из-за мусора не переподключались
+    records = list(summarize.read_records(str(out)))
+    assert any(r["a"] == "session" for r in records)
+    assert any(r["a"] == "players" and r["s"] == 500 for r in records)
+    assert collector.counts["GetServerInformation session"] > 5
+    garbage = [r for r in records if r["c"] == "GetAdminLog" and r["b"] == "not json {"]
+    assert garbage  # непонятный ответ сохранён как есть
+
+
+def test_broken_surrogate_in_player_name(tmp_path: Path) -> None:
+    server = FakeServer()
+    server.player_name = "bad\ud83d"  # половинка эмодзи
+    out = tmp_path / "data"
+    run_scripted(server, out, [])
+    assert server.connections == 1
+    players = [r for r in summarize.read_records(str(out)) if r["a"] == "players"]
+    assert len(players) > 5
+    assert players[0]["b"]["players"][0]["name"].startswith("bad")
+
+
+def test_disk_errors_do_not_look_like_connection_loss(tmp_path: Path) -> None:
+    server = FakeServer()
+    out = tmp_path / "data"
+    args = collect.parse_args(["--host", "127.0.0.1", "--port", str(server.port), "--out", str(out),
+                               "--session-every", "0.1", "--players-every", "0.1"])
+    collector = collect.Collector(args, PASSWORD)
+    real_write = collector.raw.write
+    broken = {"on": False}
+
+    def write(record: dict[str, Any], now: float | None = None) -> None:
+        if broken["on"]:
+            raise OSError(28, "No space left on device")
+        real_write(record, now)
+
+    collector.raw.write = write
+    thread = threading.Thread(target=collector.run)
+    thread.start()
+    time.sleep(1.2)
+    broken["on"] = True
+    time.sleep(1.2)
+    broken["on"] = False
+    before = collector.counts["GetServerInformation session"]
+    time.sleep(1.2)
+    collector.stop = True
+    thread.join(timeout=15)
+    assert server.connections == 1
+    assert collector.write_errors > 0
+    assert collector.counts["GetServerInformation session"] > before
+
+
+def test_stalled_reply_triggers_reconnect(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(collect, "RESPONSE_TIMEOUT", 1.0)
+    server = FakeServer()
+    server.stall_next_log = True
+    out = tmp_path / "data"
+    run_scripted(server, out, [lambda: None, lambda: None])
+    assert server.connections >= 2
+    events = [json.loads(x)["event"] for x in (out / "events.jsonl").read_text().splitlines()]
+    assert "connection_error" in events
+    assert events.count("connected") >= 2
+
+
+def test_log_and_session_report_one_restart_once(tmp_path: Path) -> None:
+    server = FakeServer()
+    out = tmp_path / "data"
+
+    def change_and_log() -> None:
+        server.session = {**server.session, "mapId": "tobruk_warfare", "gameMode": "Warfare"}
+        server.log = [*server.log, {"timestamp": "t9", "message": "MATCH START TOBRUK Warfare"}]
+
+    run_scripted(server, out, [change_and_log])
+    assert [e["map"] for e in match_events(out)] == ["foy_conquest_day", "tobruk_warfare"]
 
 
 def test_mode_names_are_normalised() -> None:
