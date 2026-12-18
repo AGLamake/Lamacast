@@ -54,7 +54,7 @@ class FakeRconServer:
     def stop(self) -> None:
         self.drop_clients()
         if self._server:
-            self._server.close()
+            self._loop.call_soon_threadsafe(self._server.close)
         self._call(asyncio.sleep(0.05))  # let the handlers see the closed connections
         self._loop.call_soon_threadsafe(self._loop.stop)
         self._thread.join()
