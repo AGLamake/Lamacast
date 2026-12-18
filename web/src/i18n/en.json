@@ -49,5 +49,18 @@
     "garrisons": "Garrisons",
     "outposts": "Outposts",
     "vehicles": "Vehicles"
+  },
+  "panels": {
+    "kills": "Kills",
+    "noKills": "No kills yet",
+    "teamKill": "team kill",
+    "chat": "Chat",
+    "noChat": "No messages",
+    "channel": "Chat channel",
+    "channels": {
+      "all": "All",
+      "team": "Team",
+      "unit": "Squad"
+    }
   }
 }

@@ -6,11 +6,17 @@ import { detectVehicles, playersInside } from '../analysis/vehicles'
 import { ALL_VISIBLE, type Visible } from '../map/scene'
 import { MapView, type MapHandle } from '../map/MapView'
 import { useMapImage } from '../map/useMapImage'
-import type { Frame, RecordingReader } from '../recording'
+import type { Frame, RecordedEvent, RecordingReader } from '../recording'
 import { useIcons } from '../map/useIcons'
 import { markersBetween } from './interpolate'
+import { ChatPanel } from '../panels/ChatPanel'
+import { KillFeed } from '../panels/KillFeed'
+import { clock } from '../panels/clock'
+import { chatOf, killsOf, lastBefore } from '../panels/feed'
 import { LayerToggles } from './LayerToggles'
 import { sceneOf } from './scene'
+
+const FEED_LINES = 30
 
 interface Props {
   reader: RecordingReader
@@ -29,12 +35,6 @@ async function surrounding(
   return { before, after: before }
 }
 
-function clock(ms: number): string {
-  const seconds = Math.floor(ms / 1000)
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`
-}
-
 /** An opened recording: the map at the chosen moment and a slider to move through the match. */
 export function Viewer({ reader, name, onClose }: Props) {
   const { t } = useTranslation()
@@ -44,12 +44,21 @@ export function Viewer({ reader, name, onClose }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const [timeline, setTimeline] = useState<SpawnTimeline | null>(null)
   const [visible, setVisible] = useState<Visible>(ALL_VISIBLE)
+  const [events, setEvents] = useState<RecordedEvent[]>([])
   const icons = useIcons()
   const handle = useRef<MapHandle>(null)
 
   useEffect(() => {
     let current = true
     void reader.duration().then((value) => current && setDuration(value))
+    return () => {
+      current = false
+    }
+  }, [reader])
+
+  useEffect(() => {
+    let current = true
+    void reader.events().then((value) => current && setEvents(value))
     return () => {
       current = false
     }
@@ -71,6 +80,8 @@ export function Viewer({ reader, name, onClose }: Props) {
     }
   }, [reader, time])
 
+  const kills = useMemo(() => killsOf(events), [events])
+  const chat = useMemo(() => chatOf(events), [events])
   const frame = frames?.before ?? null
   const map = frame ? findMap(findLayer(frame.session.map)?.map ?? '') : undefined
   const image = useMapImage(map)
@@ -104,9 +115,15 @@ export function Viewer({ reader, name, onClose }: Props) {
           {t('file.close')}
         </button>
       </div>
-      <div className="relative min-h-0 flex-1">
-        <MapView ref={handle} scene={scene} onSelect={setSelected} />
-        <LayerToggles visible={visible} onChange={setVisible} />
+      <div className="flex min-h-0 flex-1 gap-3">
+        <div className="relative min-w-0 flex-1">
+          <MapView ref={handle} scene={scene} onSelect={setSelected} />
+          <LayerToggles visible={visible} onChange={setVisible} />
+        </div>
+        <aside className="grid w-80 shrink-0 grid-rows-2 gap-3 overflow-hidden">
+          <KillFeed lines={lastBefore(kills, time, FEED_LINES)} />
+          <ChatPanel lines={lastBefore(chat, time, FEED_LINES)} />
+        </aside>
       </div>
       <label className="flex items-center gap-3 text-sm">
         <span className="tabular-nums">{clock(time)}</span>

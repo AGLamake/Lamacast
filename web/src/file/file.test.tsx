@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -130,5 +130,28 @@ describe('layers', () => {
     expect(garrisons).not.toBeChecked()
     await userEvent.click(garrisons)
     expect(garrisons).toBeChecked()
+  })
+})
+
+describe('kill feed and chat', () => {
+  it('shows the kills and the chat of the recording up to the chosen moment', async () => {
+    renderApp()
+    await choose('warfare.lcast')
+    const kills = await screen.findByRole('region', { name: 'Kills' })
+    const chat = await screen.findByRole('region', { name: 'Chat' })
+    const slider = await screen.findByRole('slider', { name: 'Time in the match' })
+    await waitFor(() => expect(slider).toHaveAttribute('max', '61000'))
+    expect(within(kills).getByText('No kills yet')).toBeInTheDocument()
+
+    fireEvent.change(slider, { target: { value: '5000' } })
+    await waitFor(() => expect(within(kills).getAllByRole('listitem')).toHaveLength(1))
+    expect(within(kills).getByText('M1 Garand')).toBeInTheDocument()
+    expect(within(chat).getByText('No messages')).toBeInTheDocument()
+
+    fireEvent.change(slider, { target: { value: '61000' } })
+    await waitFor(() => expect(within(kills).getAllByRole('listitem')).toHaveLength(2))
+    expect(within(kills).getByText('Karabiner 98k')).toBeInTheDocument()
+    expect(within(chat).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(chat).getByText(/привет <script>/)).toBeInTheDocument()
   })
 })

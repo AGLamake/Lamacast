@@ -5,6 +5,8 @@
   --color-panel: #1b212a;
   --color-line: #2c3541;
   --color-accent: #e0a526;
+  --color-allies: #4da3ff;
+  --color-axis: #ff6a5c;
 }
 
 body {
