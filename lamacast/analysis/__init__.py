@@ -15,6 +15,8 @@ from lamacast.analysis.sides import (
     is_vertical,
     side_at_low_end,
 )
+from lamacast.analysis.spawns import Spawn, SpawnKind, track_spawns
+from lamacast.analysis.vehicles import Vehicle, VehicleKind, detect_vehicles, players_inside
 from lamacast.analysis.zones import (
     Presence,
     busiest_point,
@@ -27,19 +29,26 @@ from lamacast.analysis.zones import (
 __all__ = [
     "CaptureState",
     "Presence",
+    "Spawn",
+    "SpawnKind",
+    "Vehicle",
+    "VehicleKind",
     "allies_at_low_end",
     "busiest_point",
     "candidate_points",
     "capture_state",
     "consensus_low_end",
     "detect_low_end_side",
+    "detect_vehicles",
     "fixed_state",
     "holder_by_presence",
     "in_zone",
     "is_vertical",
     "offensive_state",
+    "players_inside",
     "presence_at",
     "presence_over",
     "side_at_low_end",
+    "track_spawns",
     "warfare_state",
 ]
