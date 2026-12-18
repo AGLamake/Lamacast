@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MODES, type Mode, findMap, layersOf } from '../catalog'
 import { MapView, type MapHandle } from '../map/MapView'
-import type { Marker, Scene } from '../map/scene'
+import { ALL_VISIBLE, type Marker, type Scene } from '../map/scene'
 import { useIcons } from '../map/useIcons'
 import { useMapImage } from '../map/useMapImage'
 
@@ -45,6 +45,9 @@ export function DemoMap() {
       image,
       markers: markers.current,
       icons,
+      spawns: [],
+      vehicles: [],
+      visible: ALL_VISIBLE,
       selected,
     }),
     [layer, map, image, icons, selected],

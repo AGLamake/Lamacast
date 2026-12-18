@@ -41,5 +41,13 @@
       "version": "This recording is newer than Lamacast: please update.",
       "format": "This is not a Lamacast recording or it is damaged."
     }
+  },
+  "layers": {
+    "title": "Show",
+    "points": "Capture points",
+    "players": "Players",
+    "garrisons": "Garrisons",
+    "outposts": "Outposts",
+    "vehicles": "Vehicles"
   }
 }

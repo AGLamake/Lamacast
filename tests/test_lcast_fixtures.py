@@ -41,3 +41,24 @@ def test_a_newer_file_and_a_foreign_file_are_refused() -> None:
         RecordingReader(LCAST / "newer.lcast")
     with pytest.raises(RecordingError):
         RecordingReader(LCAST / "not_lcast.lcast")
+
+
+def test_the_analysis_of_the_field_recording_is_the_stored_one() -> None:
+    from lamacast.analysis import build_spawn_timeline, detect_vehicles
+    from lamacast.catalog import load_catalog
+
+    stored = json.loads((LCAST / "field_analysis.json").read_text(encoding="utf-8"))
+    frames = list(RecordingReader(LCAST / "field.lcast").frames())
+    timeline = build_spawn_timeline(frames)
+    for second, spawns in stored["spawns"].items():
+        found = sorted(
+            [round(s.x), round(s.y), s.side.value, s.kind.value, s.count]
+            for s in timeline.at(int(second) * 1000)
+        )
+        assert found == spawns
+    for second, vehicles in stored["vehicles"].items():
+        found = sorted(
+            [v.x, v.y, v.kind.value, len(v.crew)]
+            for v in detect_vehicles(frames[int(second)].players, load_catalog())
+        )
+        assert found == vehicles

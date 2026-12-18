@@ -1,5 +1,6 @@
 import { objectivesOf } from '../catalog'
 import { type Camera, type Viewport, WORLD_LIMIT, toScreen, zoomLevel } from './camera'
+import type { VehicleKind } from '../analysis/vehicles'
 import { type Icons, roleIcon } from './icons'
 import type { Marker, Scene, Side } from './scene'
 
@@ -37,8 +38,11 @@ export function drawMap(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Sce
   ctx.clearRect(0, 0, viewport.width, viewport.height)
   drawImageLayer(ctx, viewport, camera, scene)
   drawGrid(ctx, viewport, camera, scene)
-  drawPoints(ctx, viewport, camera, scene)
-  drawMarkers(ctx, viewport, camera, scene)
+  if (scene.visible.points) drawPoints(ctx, viewport, camera, scene)
+  drawSpawns(ctx, viewport, camera, scene)
+  drawVehicles(ctx, viewport, camera, scene)
+  if (scene.visible.players) drawMarkers(ctx, viewport, camera, scene)
+  else drawSelected(ctx, viewport, camera, scene)
 }
 
 function drawImageLayer(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
@@ -190,6 +194,49 @@ function drawRoleIcons(
     const image = name && visible(marker) ? icons.get(name) : null
     if (!image) continue
     const [x, y] = toScreen(camera, viewport, marker.x, marker.y)
+    ctx.drawImage(image, x - size / 2, y - size / 2, size, size)
+  }
+}
+
+const SPAWN_HALF = 9
+const VEHICLE_ICON: Record<VehicleKind, string> = {
+  armor: 'armor',
+  artillery: 'artilleryengineer',
+  transport: 'infantry',
+}
+
+/** Garrisons and outposts: a square in the side's colour with a house or a flag inside. */
+function drawSpawns(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
+  for (const spawn of scene.spawns) {
+    if (spawn.kind === 'garrison' ? !scene.visible.garrisons : !scene.visible.outposts) continue
+    badge(ctx, viewport, camera, scene, spawn, spawn.kind)
+  }
+}
+
+/** Vehicles guessed from crews, drawn in place of the players inside. */
+function drawVehicles(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
+  if (!scene.visible.vehicles) return
+  for (const vehicle of scene.vehicles) {
+    badge(ctx, viewport, camera, scene, vehicle, VEHICLE_ICON[vehicle.kind])
+  }
+}
+
+function badge(
+  ctx: Ctx,
+  viewport: Viewport,
+  camera: Camera,
+  scene: Scene,
+  at: { x: number; y: number; side: 'allies' | 'axis' },
+  icon: string,
+): void {
+  const [x, y] = toScreen(camera, viewport, at.x, at.y)
+  if (x < -SPAWN_HALF || y < -SPAWN_HALF) return
+  if (x > viewport.width + SPAWN_HALF || y > viewport.height + SPAWN_HALF) return
+  ctx.fillStyle = SIDE_COLOR[at.side]
+  ctx.fillRect(x - SPAWN_HALF, y - SPAWN_HALF, SPAWN_HALF * 2, SPAWN_HALF * 2)
+  const image = scene.icons?.get(icon)
+  if (image) {
+    const size = SPAWN_HALF * 1.5
     ctx.drawImage(image, x - size / 2, y - size / 2, size, size)
   }
 }

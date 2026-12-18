@@ -1,6 +1,8 @@
 import { findLayer, findMap } from '../catalog'
+import type { Spawn } from '../analysis/spawns'
+import type { Vehicle } from '../analysis/vehicles'
 import type { Icons } from '../map/icons'
-import type { Marker, Scene, Side } from '../map/scene'
+import type { Marker, Scene, Side, Visible } from '../map/scene'
 import type { Frame } from '../recording'
 
 function sideOf(value: string): Side {
@@ -30,7 +32,14 @@ export function markersOf(frame: Frame): Marker[] {
 export function sceneOf(
   frame: Frame | null,
   markers: Marker[],
-  look: { image: CanvasImageSource | null; icons: Icons | null; selected: string | null },
+  look: {
+    image: CanvasImageSource | null
+    icons: Icons | null
+    selected: string | null
+    spawns: readonly Spawn[]
+    vehicles: readonly Vehicle[]
+    visible: Visible
+  },
 ): Scene {
   const layer = frame ? (findLayer(frame.session.map) ?? null) : null
   const map = layer ? findMap(layer.map) : undefined

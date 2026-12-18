@@ -1,6 +1,6 @@
 import { findRole } from '../catalog'
 
-const files = import.meta.glob('../../assets/icons/roles/*.svg', {
+const files = import.meta.glob('../../assets/icons/{roles,spawns}/*.svg', {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -25,11 +25,11 @@ export function roleIcon(role: string): string | null {
 }
 
 export interface Icons {
-  /** The white icon of a role, or null while it is still loading. */
+  /** The white icon of a role or of a spawn point, or null while it is still loading. */
   get(icon: string): CanvasImageSource | null
 }
 
-/** Load every role icon once, white so that it reads on top of a side-coloured disc. */
+/** Load every icon once, white so that it reads on top of a side-coloured disc. */
 export function loadIcons(onLoad: () => void): Icons {
   const images = new Map<string, HTMLImageElement>()
   for (const [name, text] of svg) {

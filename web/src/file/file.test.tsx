@@ -112,3 +112,23 @@ describe('file mode', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('did not give the recording')
   })
 })
+
+describe('layers', () => {
+  it('has a switch for everything the map shows, all on at first', async () => {
+    renderApp()
+    await choose('field.lcast')
+    for (const name of ['Capture points', 'Players', 'Garrisons', 'Outposts', 'Vehicles']) {
+      expect(await screen.findByRole('checkbox', { name })).toBeChecked()
+    }
+  })
+
+  it('hides a layer with its switch and shows it again', async () => {
+    renderApp()
+    await choose('field.lcast')
+    const garrisons = await screen.findByRole('checkbox', { name: 'Garrisons' })
+    await userEvent.click(garrisons)
+    expect(garrisons).not.toBeChecked()
+    await userEvent.click(garrisons)
+    expect(garrisons).toBeChecked()
+  })
+})

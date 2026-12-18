@@ -1,3 +1,5 @@
+import type { Spawn } from '../analysis/spawns'
+import type { Vehicle } from '../analysis/vehicles'
 import type { Layer } from '../catalog'
 import type { Icons } from './icons'
 
@@ -15,6 +17,23 @@ export interface Marker {
   unit: string
 }
 
+/** Which things the map draws; each can be switched off. */
+export interface Visible {
+  points: boolean
+  players: boolean
+  garrisons: boolean
+  outposts: boolean
+  vehicles: boolean
+}
+
+export const ALL_VISIBLE: Visible = {
+  points: true,
+  players: true,
+  garrisons: true,
+  outposts: true,
+  vehicles: true,
+}
+
 /** What the map shows. The renderer only reads it. */
 export interface Scene {
   layer: Layer | null
@@ -22,6 +41,9 @@ export interface Scene {
   /** The tactical map picture, if it is loaded. */
   image: CanvasImageSource | null
   markers: readonly Marker[]
+  spawns: readonly Spawn[]
+  vehicles: readonly Vehicle[]
+  visible: Visible
   /** Role icons for the markers; plain discs are drawn without them. */
   icons: Icons | null
   /** The marker that was clicked: it gets a ring and a label. */
@@ -33,6 +55,9 @@ export const EMPTY_SCENE: Scene = {
   orientation: 'horizontal',
   image: null,
   markers: [],
+  spawns: [],
+  vehicles: [],
+  visible: ALL_VISIBLE,
   icons: null,
   selected: null,
 }

@@ -8,6 +8,8 @@ import json
 import random
 from pathlib import Path
 
+from lamacast.analysis import build_spawn_timeline, detect_vehicles
+from lamacast.catalog import load_catalog
 from lamacast.model import (
     Chat,
     ChatChannel,
@@ -91,6 +93,98 @@ def conquest_frames() -> list[Frame]:
     return frames
 
 
+def field_frames() -> list[Frame]:
+    """A minute at the front: an outpost grows into a garrison and is taken; a tank crew splits."""
+    frames = []
+    for second in range(62):
+
+        def at(x: int, y: int) -> Position:
+            return Position(x, y, 0)
+
+        crowd = [
+            Player(
+                "a1",
+                "Anna",
+                Side.ALLIES,
+                unit="ABLE",
+                role="Rifleman",
+                position=at(1000, 2000)
+                if 5 <= second < 30
+                else at(30000, 30000)
+                if second >= 30
+                else None,
+            ),
+            Player(
+                "b1",
+                "Boris",
+                Side.ALLIES,
+                unit="BAKER",
+                role="Medic",
+                position=at(1500, 2200)
+                if 20 <= second < 30
+                else at(32000, 30000)
+                if second >= 30
+                else None,
+            ),
+            Player(
+                "c1",
+                "Carl",
+                Side.ALLIES,
+                unit="CHARLIE",
+                role="TankCommander",
+                position=at(-20000, 10000)
+                if second < 40
+                else at(-20000 + (second - 39) * 500, 10000),
+            ),
+            Player(
+                "c2",
+                "Cora",
+                Side.ALLIES,
+                unit="CHARLIE",
+                role="Crewman",
+                position=at(-20000, 10000)
+                if second < 40
+                else at(-20000, 10000 + (second - 39) * 500),
+            ),
+            Player(
+                "x1",
+                "Xaver",
+                Side.AXIS,
+                unit="ABLE",
+                role="Rifleman",
+                position=at(50000, -30000)
+                if 10 <= second < 35
+                else at(1200, 2000)
+                if second >= 35
+                else None,
+            ),
+        ]
+        session = Session("Test server", "foy_warfare", GameMode.WARFARE, match_time=second)
+        frames.append(Frame.build(second * SECOND, session, crowd))
+    return frames
+
+
+def field_analysis(frames: list[Frame]) -> dict:
+    """What the analysis finds in the field recording: the shared answer for both languages."""
+    timeline = build_spawn_timeline(frames)
+    catalog = load_catalog()
+    spawns = {
+        str(second): sorted(
+            [round(s.x), round(s.y), s.side.value, s.kind.value, s.count]
+            for s in timeline.at(second * SECOND)
+        )
+        for second in (4, 6, 21, 29, 45, 52, 61)
+    }
+    vehicles = {
+        str(second): sorted(
+            [v.x, v.y, v.kind.value, len(v.crew)]
+            for v in detect_vehicles(frames[second].players, catalog)
+        )
+        for second in (10, 39, 41)
+    }
+    return {"spawns": spawns, "vehicles": vehicles}
+
+
 def write(name: str, frames: list[Frame], events: list) -> Path:
     path = OUT / name
     path.unlink(missing_ok=True)
@@ -126,6 +220,11 @@ def main() -> None:
     ]
     warfare = write("warfare.lcast", warfare_frames(), events)
     write("conquest.lcast", conquest_frames(), [])
+    field = field_frames()
+    write("field.lcast", field, [])
+    (OUT / "field_analysis.json").write_text(
+        json.dumps(field_analysis(field), ensure_ascii=False, indent=1), encoding="utf-8"
+    )
     data = warfare.read_bytes()
     (OUT / "cut.lcast").write_bytes(data[:-300])
     damaged = bytearray(data)

@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { findLayer, findMap } from '../catalog'
+import { buildSpawnTimeline, type SpawnTimeline } from '../analysis/spawns'
+import { detectVehicles, playersInside } from '../analysis/vehicles'
+import { ALL_VISIBLE, type Visible } from '../map/scene'
 import { MapView, type MapHandle } from '../map/MapView'
 import { useMapImage } from '../map/useMapImage'
 import type { Frame, RecordingReader } from '../recording'
 import { useIcons } from '../map/useIcons'
 import { markersBetween } from './interpolate'
+import { LayerToggles } from './LayerToggles'
 import { sceneOf } from './scene'
 
 interface Props {
@@ -38,12 +42,22 @@ export function Viewer({ reader, name, onClose }: Props) {
   const [time, setTime] = useState(0)
   const [frames, setFrames] = useState<{ before: Frame; after: Frame } | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
+  const [timeline, setTimeline] = useState<SpawnTimeline | null>(null)
+  const [visible, setVisible] = useState<Visible>(ALL_VISIBLE)
   const icons = useIcons()
   const handle = useRef<MapHandle>(null)
 
   useEffect(() => {
     let current = true
     void reader.duration().then((value) => current && setDuration(value))
+    return () => {
+      current = false
+    }
+  }, [reader])
+
+  useEffect(() => {
+    let current = true
+    void buildSpawnTimeline(reader.frames()).then((value) => current && setTimeline(value))
     return () => {
       current = false
     }
@@ -60,15 +74,19 @@ export function Viewer({ reader, name, onClose }: Props) {
   const frame = frames?.before ?? null
   const map = frame ? findMap(findLayer(frame.session.map)?.map ?? '') : undefined
   const image = useMapImage(map)
-  const scene = useMemo(
-    () =>
-      sceneOf(frame, frames ? markersBetween(frames.before, frames.after, time) : [], {
-        image,
-        icons,
-        selected,
-      }),
-    [frame, frames, time, image, icons, selected],
-  )
+  const scene = useMemo(() => {
+    const vehicles = frame ? detectVehicles(frame.players) : []
+    const inside = playersInside(vehicles)
+    const moving = frames ? markersBetween(frames.before, frames.after, time) : []
+    return sceneOf(frame, visible.vehicles ? moving.filter((m) => !inside.has(m.id)) : moving, {
+      image,
+      icons,
+      selected,
+      spawns: timeline?.at(time) ?? [],
+      vehicles,
+      visible,
+    })
+  }, [frame, frames, time, image, icons, selected, timeline, visible])
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
@@ -86,8 +104,9 @@ export function Viewer({ reader, name, onClose }: Props) {
           {t('file.close')}
         </button>
       </div>
-      <div className="min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1">
         <MapView ref={handle} scene={scene} onSelect={setSelected} />
+        <LayerToggles visible={visible} onChange={setVisible} />
       </div>
       <label className="flex items-center gap-3 text-sm">
         <span className="tabular-nums">{clock(time)}</span>

@@ -12,6 +12,7 @@ export class RecordingCtx implements Ctx {
   arcs: { x: number; y: number; r: number }[] = []
   texts: string[] = []
   images: { x: number; y: number; w: number; h: number }[] = []
+  rects: { x: number; y: number; w: number; h: number; color: string }[] = []
   lines = 0
   clears = 0
 
@@ -20,7 +21,9 @@ export class RecordingCtx implements Ctx {
   clearRect(): void {
     this.clears++
   }
-  fillRect(): void {}
+  fillRect(x: number, y: number, w: number, h: number): void {
+    this.rects.push({ x, y, w, h, color: String(this.fillStyle) })
+  }
   beginPath(): void {}
   moveTo(): void {}
   lineTo(): void {

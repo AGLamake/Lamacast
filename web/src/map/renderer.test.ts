@@ -138,4 +138,68 @@ describe('drawMap', () => {
       expect(ctx.texts).not.toContain('Anna')
     })
   })
+
+  describe('spawn points and vehicles', () => {
+    const icons = { get: () => ({}) as CanvasImageSource }
+    const spawn = (kind: 'garrison' | 'outpost', x: number) => ({
+      x,
+      y: 0,
+      side: 'allies' as const,
+      kind,
+      lastSeen: 0,
+      count: 1,
+    })
+    const crew = {
+      side: 'axis' as const,
+      unit: 'ABLE',
+      x: 5000,
+      y: 5000,
+      kind: 'armor' as const,
+      crew: ['1', '2'],
+    }
+    const things = scene({
+      spawns: [spawn('garrison', 0), spawn('outpost', 10_000)],
+      vehicles: [crew],
+      icons,
+    })
+
+    it('draws a badge for each garrison, outpost and vehicle', () => {
+      const ctx = new RecordingCtx()
+      drawMap(ctx, viewport, centeredCamera(viewport), things)
+      expect(ctx.rects.filter((r) => r.w === 18)).toHaveLength(3)
+      expect(ctx.images).toHaveLength(3)
+    })
+
+    it('hides each kind on its own', () => {
+      const count = (over: Partial<Scene['visible']>) => {
+        const ctx = new RecordingCtx()
+        const visible = { ...things.visible, ...over }
+        drawMap(ctx, viewport, centeredCamera(viewport), { ...things, visible })
+        return ctx.rects.filter((r) => r.w === 18).length
+      }
+      expect(count({ garrisons: false })).toBe(2)
+      expect(count({ outposts: false })).toBe(2)
+      expect(count({ vehicles: false })).toBe(2)
+      expect(count({ garrisons: false, outposts: false, vehicles: false })).toBe(0)
+    })
+
+    it('hides the capture points and the players', () => {
+      const layer = layersOf('warfare')[0]
+      const withLayer = scene({ layer, markers: [marker()] })
+      const all = new RecordingCtx()
+      drawMap(all, viewport, centeredCamera(viewport), withLayer)
+      const none = new RecordingCtx()
+      const visible = { ...withLayer.visible, points: false, players: false }
+      drawMap(none, viewport, centeredCamera(viewport), { ...withLayer, visible })
+      expect(all.arcs).toHaveLength(objectivesOf(layer).length + 1)
+      expect(none.arcs).toHaveLength(0)
+    })
+
+    it('draws the badges without icons while they load', () => {
+      const ctx = new RecordingCtx()
+      drawMap(ctx, viewport, centeredCamera(viewport), { ...things, icons: null })
+      expect(ctx.rects.filter((r) => r.w === 18)).toHaveLength(3)
+      expect(ctx.images).toHaveLength(0)
+    })
+  })
 })

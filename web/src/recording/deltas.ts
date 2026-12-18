@@ -43,13 +43,16 @@ export class FrameDecoder {
   }
 
   private frame(t: number): Frame {
-    const players = [...this.players.values()].map((fields) => {
+    const unique = new Map<string, PlayerRow>()
+    for (const fields of this.players.values()) {
       const pos = fields.pos as Triple | null
-      return {
+      const row = {
         ...fields,
         pos: pos && (pos.map((v) => v * this.scale) as Triple),
       } as unknown as PlayerRow
-    })
+      unique.set(row.id, row) // a player listed twice keeps the last entry, as in the Python reader
+    }
+    const players = [...unique.values()]
     return { t, session: { ...this.session } as unknown as SessionRow, players }
   }
 }

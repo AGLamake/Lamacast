@@ -166,7 +166,8 @@ class SpawnTracker:
             self._end_all(frame.t)
             return
         before = {player.id: player for player in previous.players}
-        for player in frame.players:
+        # by id, so that the result does not depend on the order the players were listed in
+        for player in sorted(frame.players, key=lambda p: p.id):
             was = before.get(player.id)
             if was is not None and was.position is None and is_placed(player):
                 self._register(player, frame.t)
