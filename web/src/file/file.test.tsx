@@ -144,13 +144,13 @@ describe('kill feed and chat', () => {
     expect(within(kills).getByText('No kills yet')).toBeInTheDocument()
 
     fireEvent.change(slider, { target: { value: '5000' } })
-    await waitFor(() => expect(within(kills).getAllByRole('listitem')).toHaveLength(1))
-    expect(within(kills).getByText('M1 Garand')).toBeInTheDocument()
+    expect(await within(kills).findByText('M1 Garand')).toBeInTheDocument()
+    expect(within(kills).getAllByRole('listitem')).toHaveLength(1)
     expect(within(chat).getByText('No messages')).toBeInTheDocument()
 
     fireEvent.change(slider, { target: { value: '61000' } })
-    await waitFor(() => expect(within(kills).getAllByRole('listitem')).toHaveLength(2))
-    expect(within(kills).getByText('Karabiner 98k')).toBeInTheDocument()
+    expect(await within(kills).findByText('Karabiner 98k')).toBeInTheDocument()
+    expect(within(kills).getAllByRole('listitem')).toHaveLength(2)
     expect(within(chat).getAllByRole('listitem')).toHaveLength(2)
     expect(within(chat).getByText(/привет <script>/)).toBeInTheDocument()
   })
