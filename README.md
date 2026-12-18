@@ -11,7 +11,7 @@ server receives read-only RCON commands and nothing else.
 - `lamacast/` — Python core: data model, game catalog, RCON source, match analysis and the
   `.lcast` recording format.
 - `tools/` — standalone helpers, such as the RCON data collector.
-- `web/` — web interface (not started yet).
+- `web/` — web interface (React, TypeScript, Tailwind), see its [README](web/README.md).
 - `prototype/` — the pygame prototype, see its [README](prototype/README.md).
 - `tests/` — tests for the core.
 

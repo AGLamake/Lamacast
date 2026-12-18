@@ -1,0 +1,12 @@
+{
+  "app": {
+    "title": "Lamacast",
+    "tagline": "Live map and match replays for Hell Let Loose",
+    "status": "Interface skeleton: the map and replays come next."
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "ru": "Русский"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "app": {
+    "title": "Lamacast",
+    "tagline": "Живая карта и реплеи матчей Hell Let Loose",
+    "status": "Каркас интерфейса: карта и реплеи появятся дальше."
+  },
+  "language": {
+    "label": "Язык",
+    "en": "English",
+    "ru": "Русский"
+  }
+}
