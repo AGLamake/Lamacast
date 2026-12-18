@@ -2,7 +2,7 @@ import { MODES, layersOf, objectivesOf } from '../catalog'
 import { centeredCamera, zoomAt } from './camera'
 import { drawMap } from './renderer'
 import { EMPTY_SCENE, type Scene } from './scene'
-import { RecordingCtx } from './testing'
+import { RecordingCtx, marker } from './testing'
 
 const viewport = { width: 1000, height: 1000 }
 
@@ -47,9 +47,9 @@ describe('drawMap', () => {
   it('draws a player marker for each player on the screen and skips those outside', () => {
     const ctx = new RecordingCtx()
     const markers = [
-      { id: '1', x: 0, y: 0, side: 'allies' as const },
-      { id: '2', x: 1000, y: 1000, side: 'axis' as const },
-      { id: '3', x: 90_000, y: 90_000, side: 'none' as const },
+      marker({ id: '1' }),
+      marker({ id: '2', x: 1000, y: 1000, side: 'axis' }),
+      marker({ id: '3', x: 90_000, y: 90_000, side: 'none' }),
     ]
     const zoomed = zoomAt(centeredCamera(viewport), viewport, 500, 500, 20)
     drawMap(ctx, viewport, zoomed, scene({ markers }))
@@ -84,17 +84,58 @@ describe('drawMap', () => {
   })
 
   it('draws a hundred players in a fraction of a frame', () => {
-    const markers = Array.from({ length: 100 }, (_, i) => ({
-      id: String(i),
-      x: i * 1000 - 50_000,
-      y: i * 700 - 35_000,
-      side: i % 2 ? ('allies' as const) : ('axis' as const),
-    }))
+    const markers = Array.from({ length: 100 }, (_, i) =>
+      marker({
+        id: String(i),
+        x: i * 1000 - 50_000,
+        y: i * 700 - 35_000,
+        side: i % 2 ? 'allies' : 'axis',
+      }),
+    )
     const layer = layersOf('warfare')[0]
     const ctx = new RecordingCtx()
     const started = performance.now()
     for (let i = 0; i < 200; i++)
       drawMap(ctx, viewport, centeredCamera(viewport), scene({ layer, markers }))
     expect((performance.now() - started) / 200).toBeLessThan(2)
+  })
+
+  describe('players', () => {
+    const icons = { get: () => ({}) as CanvasImageSource }
+    const markers = [marker({ id: '1', name: 'Anna', role: 'Medic', unit: 'BAKER' })]
+    const near = zoomAt(centeredCamera(viewport), viewport, 500, 500, 10)
+    const far = centeredCamera(viewport)
+
+    it('shows role icons when zoomed in, and plain dots when far away', () => {
+      const close = new RecordingCtx()
+      drawMap(close, viewport, near, scene({ markers, icons }))
+      expect(close.images).toHaveLength(1)
+      const wide = new RecordingCtx()
+      drawMap(wide, viewport, far, scene({ markers, icons }))
+      expect(wide.images).toHaveLength(0)
+    })
+
+    it('draws a dot while the icons are still loading, and for an unknown role', () => {
+      const loading = new RecordingCtx()
+      drawMap(loading, viewport, near, scene({ markers, icons: { get: () => null } }))
+      expect(loading.images).toHaveLength(0)
+      expect(loading.arcs).toHaveLength(1)
+      const unknown = new RecordingCtx()
+      drawMap(unknown, viewport, near, scene({ markers: [marker({ role: 'Bard' })], icons }))
+      expect(unknown.images).toHaveLength(0)
+    })
+
+    it('rings the selected player and writes who they are', () => {
+      const ctx = new RecordingCtx()
+      drawMap(ctx, viewport, near, scene({ markers, icons, selected: '1' }))
+      expect(ctx.arcs).toHaveLength(2)
+      expect(ctx.texts.slice(-2)).toEqual(['Anna', 'Medic · BAKER'])
+    })
+
+    it('shows nothing extra when the selected player is not in the frame', () => {
+      const ctx = new RecordingCtx()
+      drawMap(ctx, viewport, near, scene({ markers, icons, selected: 'gone' }))
+      expect(ctx.texts).not.toContain('Anna')
+    })
   })
 })

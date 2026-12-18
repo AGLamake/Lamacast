@@ -1,4 +1,5 @@
 import type { Ctx } from './renderer'
+import type { Marker } from './scene'
 
 /** A drawing context that only writes down what it was asked to draw. */
 export class RecordingCtx implements Ctx {
@@ -41,3 +42,17 @@ export class RecordingCtx implements Ctx {
 
 /** The recording context each test canvas was given. */
 export const canvases = new WeakMap<HTMLCanvasElement, RecordingCtx>()
+
+/** A marker with plausible details; tests override what they care about. */
+export function marker(over: Partial<Marker> = {}): Marker {
+  return {
+    id: '1',
+    x: 0,
+    y: 0,
+    side: 'allies',
+    name: 'Player',
+    role: 'Rifleman',
+    unit: 'ABLE',
+    ...over,
+  }
+}

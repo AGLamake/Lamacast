@@ -1,6 +1,15 @@
 import { type Ref, useEffect, useImperativeHandle, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { type Camera, type Viewport, centeredCamera, limit, panBy, zoomAt } from './camera'
+import {
+  type Camera,
+  type Viewport,
+  centerOn,
+  centeredCamera,
+  limit,
+  panBy,
+  zoomAt,
+} from './camera'
+import { markerAt } from './pick'
 import { type Ctx, drawMap } from './renderer'
 import type { Scene } from './scene'
 
@@ -15,16 +24,21 @@ interface Props {
   ref?: Ref<MapHandle>
   /** Called after each drawn frame with the time it took, in milliseconds. */
   onFrame?: (milliseconds: number) => void
+  /** A click on a player gives their id and centres the map on them; a click elsewhere gives null. */
+  onSelect?: (id: string | null) => void
 }
 
 const WHEEL_STEP = 0.0015
 const BUTTON_STEP = 1.5
+const CLICK_REACH = 14
+const CLICK_DRIFT = 4
+const FOLLOW_ZOOM = 6
 
 /**
  * The map canvas. Camera and drawing live outside React state: React only renders the canvas
  * and the buttons, and a frame is drawn only when something changed and the tab is visible.
  */
-export function MapView({ scene, ref, onFrame }: Props) {
+export function MapView({ scene, ref, onFrame, onSelect }: Props) {
   const { t } = useTranslation()
   const canvas = useRef<HTMLCanvasElement>(null)
   const sceneRef = useRef(scene)
@@ -104,7 +118,22 @@ export function MapView({ scene, ref, onFrame }: Props) {
     }
   }, [])
 
-  const drag = useRef<{ x: number; y: number } | null>(null)
+  const drag = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null)
+
+  function click(event: React.PointerEvent<HTMLCanvasElement>) {
+    const box = event.currentTarget.getBoundingClientRect()
+    if (camera.current === null) return
+    const found = markerAt(
+      sceneRef.current.markers,
+      camera.current,
+      viewport.current,
+      event.clientX - box.left,
+      event.clientY - box.top,
+      CLICK_REACH,
+    )
+    if (found) update((current, size) => centerOn(current, size, found.x, found.y, FOLLOW_ZOOM))
+    onSelect?.(found?.id ?? null)
+  }
 
   return (
     <div className="relative h-full w-full overflow-hidden rounded border border-line bg-panel">
@@ -121,17 +150,30 @@ export function MapView({ scene, ref, onFrame }: Props) {
         }}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId)
-          drag.current = { x: event.clientX, y: event.clientY }
+          drag.current = {
+            x: event.clientX,
+            y: event.clientY,
+            startX: event.clientX,
+            startY: event.clientY,
+          }
         }}
         onPointerMove={(event) => {
           const from = drag.current
           if (!from) return
-          drag.current = { x: event.clientX, y: event.clientY }
+          drag.current = { ...from, x: event.clientX, y: event.clientY }
           update((current, size) =>
             panBy(current, size, event.clientX - from.x, event.clientY - from.y),
           )
         }}
-        onPointerUp={() => (drag.current = null)}
+        onPointerUp={(event) => {
+          const from = drag.current
+          drag.current = null
+          if (
+            from &&
+            Math.hypot(event.clientX - from.startX, event.clientY - from.startY) <= CLICK_DRIFT
+          )
+            click(event)
+        }}
         onPointerCancel={() => (drag.current = null)}
         onDoubleClick={recenter}
       />

@@ -5,7 +5,7 @@ import { layersOf, objectivesOf } from '../catalog'
 import i18n from '../i18n'
 import { MapView } from './MapView'
 import { EMPTY_SCENE, type Scene } from './scene'
-import { RecordingCtx, canvases } from './testing'
+import { RecordingCtx, canvases, marker } from './testing'
 
 const layer = layersOf('skirmish')[0]
 const scene: Scene = { ...EMPTY_SCENE, layer }
@@ -103,5 +103,55 @@ describe('MapView', () => {
     await i18n.changeLanguage('ru')
     await show()
     expect(screen.getByRole('button', { name: 'Центрировать карту' })).toBeInTheDocument()
+  })
+
+  describe('clicking a player', () => {
+    const players: Scene = { ...scene, markers: [marker({ id: 'p1', x: 30_000, y: 10_000 })] }
+
+    async function showPlayers(onSelect: (id: string | null) => void) {
+      const view = render(
+        <I18nextProvider i18n={i18n}>
+          <MapView scene={players} onSelect={onSelect} />
+        </I18nextProvider>,
+      )
+      await act(async () => {})
+      return {
+        canvas: view.container.querySelector('canvas')!,
+        ctx: canvases.get(view.container.querySelector('canvas')!)!,
+      }
+    }
+
+    // 1000 px for 200000 cm: a player at (30000, 10000) is at (650, 550) on the fitted map
+    const click = (canvas: HTMLCanvasElement, x: number, y: number) => {
+      fireEvent.pointerDown(canvas, { clientX: x, clientY: y, pointerId: 1 })
+      fireEvent.pointerUp(canvas, { clientX: x, clientY: y, pointerId: 1 })
+    }
+
+    it('selects the player and centres the camera on them', async () => {
+      const picked: (string | null)[] = []
+      const { canvas, ctx } = await showPlayers((id) => picked.push(id))
+      click(canvas, 652, 548)
+      await act(async () => {})
+      expect(picked).toEqual(['p1'])
+      const last = ctx.arcs[ctx.arcs.length - 1]
+      expect(last.x).toBeCloseTo(500, 0)
+      expect(last.y).toBeCloseTo(500, 0)
+    })
+
+    it('selects nobody when the click is on an empty place', async () => {
+      const picked: (string | null)[] = []
+      const { canvas } = await showPlayers((id) => picked.push(id))
+      click(canvas, 100, 100)
+      expect(picked).toEqual([null])
+    })
+
+    it('does not select anyone while dragging the map', async () => {
+      const picked: (string | null)[] = []
+      const { canvas } = await showPlayers((id) => picked.push(id))
+      fireEvent.pointerDown(canvas, { clientX: 652, clientY: 548, pointerId: 1 })
+      fireEvent.pointerMove(canvas, { clientX: 700, clientY: 548, pointerId: 1 })
+      fireEvent.pointerUp(canvas, { clientX: 700, clientY: 548, pointerId: 1 })
+      expect(picked).toEqual([])
+    })
   })
 })

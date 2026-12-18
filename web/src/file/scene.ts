@@ -1,4 +1,5 @@
 import { findLayer, findMap } from '../catalog'
+import type { Icons } from '../map/icons'
 import type { Marker, Scene, Side } from '../map/scene'
 import type { Frame } from '../recording'
 
@@ -10,19 +11,28 @@ function sideOf(value: string): Side {
 export function markersOf(frame: Frame): Marker[] {
   return frame.players.flatMap((player) =>
     player.pos
-      ? [{ id: player.id, x: player.pos[0], y: player.pos[1], side: sideOf(player.side) }]
+      ? [
+          {
+            id: player.id,
+            x: player.pos[0],
+            y: player.pos[1],
+            side: sideOf(player.side),
+            name: player.name,
+            role: player.role,
+            unit: player.unit,
+          },
+        ]
       : [],
   )
 }
 
-/** The scene for a frame: the layer the session reports, its map, and the players. */
-export function sceneOf(frame: Frame | null, image: CanvasImageSource | null): Scene {
+/** What the map shows for a frame: the layer the session reports, its map and the players. */
+export function sceneOf(
+  frame: Frame | null,
+  markers: Marker[],
+  look: { image: CanvasImageSource | null; icons: Icons | null; selected: string | null },
+): Scene {
   const layer = frame ? (findLayer(frame.session.map) ?? null) : null
   const map = layer ? findMap(layer.map) : undefined
-  return {
-    layer,
-    orientation: map?.orientation ?? 'horizontal',
-    image,
-    markers: frame ? markersOf(frame) : [],
-  }
+  return { layer, orientation: map?.orientation ?? 'horizontal', markers, ...look }
 }

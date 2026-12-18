@@ -1,6 +1,7 @@
 import { objectivesOf } from '../catalog'
 import { type Camera, type Viewport, WORLD_LIMIT, toScreen, zoomLevel } from './camera'
-import type { Scene, Side } from './scene'
+import { type Icons, roleIcon } from './icons'
+import type { Marker, Scene, Side } from './scene'
 
 /** The part of CanvasRenderingContext2D the map uses; tests give a recording stand-in. */
 export interface Ctx {
@@ -146,20 +147,70 @@ function drawPoints(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene):
   ctx.restore()
 }
 
+/** Past this zoom the discs grow a role icon; before it a plain dot is easier to read. */
+const ICON_ZOOM = 2.5
+const ICON_RADIUS = 9
+
 function drawMarkers(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
+  const icons = zoomLevel(camera, viewport) >= ICON_ZOOM ? scene.icons : null
+  const radius = icons ? ICON_RADIUS : MARKER_RADIUS
+  const visible = (marker: Marker) => {
+    const [x, y] = toScreen(camera, viewport, marker.x, marker.y)
+    return (
+      x >= -radius && y >= -radius && x <= viewport.width + radius && y <= viewport.height + radius
+    )
+  }
+
   for (const side of ['allies', 'axis', 'none'] as const) {
     ctx.fillStyle = SIDE_COLOR[side]
     ctx.beginPath()
     for (const marker of scene.markers) {
-      if (marker.side !== side) continue
+      if (marker.side !== side || !visible(marker)) continue
       const [x, y] = toScreen(camera, viewport, marker.x, marker.y)
-      if (x < -MARKER_RADIUS || y < -MARKER_RADIUS) continue
-      if (x > viewport.width + MARKER_RADIUS || y > viewport.height + MARKER_RADIUS) continue
-      ctx.moveTo(x + MARKER_RADIUS, y)
-      ctx.arc(x, y, MARKER_RADIUS, 0, Math.PI * 2)
+      ctx.moveTo(x + radius, y)
+      ctx.arc(x, y, radius, 0, Math.PI * 2)
     }
     ctx.fill()
   }
+  if (icons) drawRoleIcons(ctx, viewport, camera, scene, icons, visible)
+  drawSelected(ctx, viewport, camera, scene)
+}
+
+function drawRoleIcons(
+  ctx: Ctx,
+  viewport: Viewport,
+  camera: Camera,
+  scene: Scene,
+  icons: Icons,
+  visible: (marker: Marker) => boolean,
+): void {
+  const size = ICON_RADIUS * 1.5
+  for (const marker of scene.markers) {
+    const name = roleIcon(marker.role)
+    const image = name && visible(marker) ? icons.get(name) : null
+    if (!image) continue
+    const [x, y] = toScreen(camera, viewport, marker.x, marker.y)
+    ctx.drawImage(image, x - size / 2, y - size / 2, size, size)
+  }
+}
+
+/** A ring around the clicked player and a label with who they are. */
+function drawSelected(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
+  const marker = scene.markers.find((candidate) => candidate.id === scene.selected)
+  if (!marker) return
+  const [x, y] = toScreen(camera, viewport, marker.x, marker.y)
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(x, y, ICON_RADIUS + 5, 0, Math.PI * 2)
+  ctx.lineWidth = 2
+  ctx.strokeStyle = '#ffffff'
+  ctx.stroke()
+  ctx.font = 'bold 13px sans-serif'
+  ctx.textBaseline = 'middle'
+  label(ctx, marker.name, x + ICON_RADIUS + 10, y - 8)
+  ctx.font = '12px sans-serif'
+  label(ctx, [marker.role, marker.unit].filter(Boolean).join(' · '), x + ICON_RADIUS + 10, y + 8)
+  ctx.restore()
 }
 
 /** White text with a dark edge, readable on both the light and the dark parts of the map. */

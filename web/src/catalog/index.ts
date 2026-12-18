@@ -31,13 +31,35 @@ export interface Layer {
   layout: { sectors: Objective[][] }
 }
 
-const data = raw as unknown as { maps: MapInfo[]; layers: Layer[] }
+export interface Role {
+  id: number
+  name: string
+  kind: string
+  aliases: string[]
+}
+
+const data = raw as unknown as { maps: MapInfo[]; layers: Layer[]; roles: Role[] }
 
 export const maps: readonly MapInfo[] = data.maps
 export const layers: readonly Layer[] = data.layers
+export const roles: readonly Role[] = data.roles
 
 const mapsById = new Map(maps.map((map) => [map.id.toLowerCase(), map]))
+const rolesByName = new Map(
+  roles.flatMap((role) =>
+    [role.name, ...role.aliases].map((name) => [squash(name), role] as const),
+  ),
+)
 const layersById = new Map(layers.map((layer) => [layer.id.toLowerCase(), layer]))
+
+function squash(name: string): string {
+  return name.toLowerCase().replace(/[^a-z]/g, '')
+}
+
+/** A role by the name a recording uses; spaces, case and old spellings do not matter. */
+export function findRole(name: string): Role | undefined {
+  return rolesByName.get(squash(name))
+}
 
 export function findMap(id: string): MapInfo | undefined {
   return mapsById.get(id.toLowerCase())

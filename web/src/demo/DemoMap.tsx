@@ -3,10 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { MODES, type Mode, findMap, layersOf } from '../catalog'
 import { MapView, type MapHandle } from '../map/MapView'
 import type { Marker, Scene } from '../map/scene'
+import { useIcons } from '../map/useIcons'
 import { useMapImage } from '../map/useMapImage'
 
 const PLAYERS = 100
 const SPEED = 600 // cm per second
+const ROLES = ['Rifleman', 'Medic', 'Support', 'Sniper', 'Engineer', 'TankCommander']
 
 function walkers(count: number): Marker[] {
   return Array.from({ length: count }, (_, i) => ({
@@ -14,6 +16,9 @@ function walkers(count: number): Marker[] {
     x: (Math.random() - 0.5) * 180_000,
     y: (Math.random() - 0.5) * 180_000,
     side: i % 2 ? 'allies' : 'axis',
+    name: `Player ${i}`,
+    role: ROLES[i % ROLES.length],
+    unit: 'ABLE',
   }))
 }
 
@@ -26,6 +31,8 @@ export function DemoMap() {
   const layer = layers.find((candidate) => candidate.id === layerId) ?? layers[0]
   const map = findMap(layer.map)
   const image = useMapImage(map)
+  const icons = useIcons()
+  const [selected, setSelected] = useState<string | null>(null)
   const markers = useRef(walkers(PLAYERS))
   const handle = useRef<MapHandle>(null)
   const frameTime = useRef(0)
@@ -37,8 +44,10 @@ export function DemoMap() {
       orientation: map?.orientation ?? 'horizontal',
       image,
       markers: markers.current,
+      icons,
+      selected,
     }),
-    [layer, map, image],
+    [layer, map, image, icons, selected],
   )
 
   useEffect(() => {
@@ -101,6 +110,7 @@ export function DemoMap() {
           ref={handle}
           scene={scene}
           onFrame={(ms) => (frameTime.current = frameTime.current * 0.9 + ms * 0.1)}
+          onSelect={setSelected}
         />
       </div>
     </div>

@@ -4,12 +4,25 @@ import { findLayer, findMap } from '../catalog'
 import { MapView, type MapHandle } from '../map/MapView'
 import { useMapImage } from '../map/useMapImage'
 import type { Frame, RecordingReader } from '../recording'
+import { useIcons } from '../map/useIcons'
+import { markersBetween } from './interpolate'
 import { sceneOf } from './scene'
 
 interface Props {
   reader: RecordingReader
   name: string
   onClose: () => void
+}
+
+/** The frame at or before `t` and the one after it (the same one at the end of the match). */
+async function surrounding(
+  reader: RecordingReader,
+  t: number,
+): Promise<{ before: Frame; after: Frame } | null> {
+  const before = await reader.frameAt(t)
+  if (!before) return null
+  for await (const after of reader.framesFrom(before.t + 1)) return { before, after }
+  return { before, after: before }
 }
 
 function clock(ms: number): string {
@@ -23,7 +36,9 @@ export function Viewer({ reader, name, onClose }: Props) {
   const { t } = useTranslation()
   const [duration, setDuration] = useState(0)
   const [time, setTime] = useState(0)
-  const [frame, setFrame] = useState<Frame | null>(null)
+  const [frames, setFrames] = useState<{ before: Frame; after: Frame } | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const icons = useIcons()
   const handle = useRef<MapHandle>(null)
 
   useEffect(() => {
@@ -36,15 +51,24 @@ export function Viewer({ reader, name, onClose }: Props) {
 
   useEffect(() => {
     let current = true
-    void reader.frameAt(time).then((value) => current && setFrame(value))
+    void surrounding(reader, time).then((value) => current && setFrames(value))
     return () => {
       current = false
     }
   }, [reader, time])
 
+  const frame = frames?.before ?? null
   const map = frame ? findMap(findLayer(frame.session.map)?.map ?? '') : undefined
   const image = useMapImage(map)
-  const scene = useMemo(() => sceneOf(frame, image), [frame, image])
+  const scene = useMemo(
+    () =>
+      sceneOf(frame, frames ? markersBetween(frames.before, frames.after, time) : [], {
+        image,
+        icons,
+        selected,
+      }),
+    [frame, frames, time, image, icons, selected],
+  )
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
@@ -63,7 +87,7 @@ export function Viewer({ reader, name, onClose }: Props) {
         </button>
       </div>
       <div className="min-h-0 flex-1">
-        <MapView ref={handle} scene={scene} />
+        <MapView ref={handle} scene={scene} onSelect={setSelected} />
       </div>
       <label className="flex items-center gap-3 text-sm">
         <span className="tabular-nums">{clock(time)}</span>

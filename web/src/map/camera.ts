@@ -98,3 +98,15 @@ export function zoomAt(
 export function zoomLevel(camera: Camera, viewport: Viewport): number {
   return camera.scale / fitScale(viewport)
 }
+
+/** Move the view to a world point, zooming in to at least `zoom` times the fitting scale. */
+export function centerOn(
+  camera: Camera,
+  viewport: Viewport,
+  x: number,
+  y: number,
+  zoom: number,
+): Camera {
+  const scale = Math.max(camera.scale, fitScale(viewport) * zoom)
+  return limit({ x, y, scale }, viewport)
+}

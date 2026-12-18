@@ -1,4 +1,5 @@
 import type { Layer } from '../catalog'
+import type { Icons } from './icons'
 
 export type Side = 'allies' | 'axis' | 'none'
 
@@ -9,6 +10,9 @@ export interface Marker {
   x: number
   y: number
   side: Side
+  name: string
+  role: string
+  unit: string
 }
 
 /** What the map shows. The renderer only reads it. */
@@ -18,6 +22,10 @@ export interface Scene {
   /** The tactical map picture, if it is loaded. */
   image: CanvasImageSource | null
   markers: readonly Marker[]
+  /** Role icons for the markers; plain discs are drawn without them. */
+  icons: Icons | null
+  /** The marker that was clicked: it gets a ring and a label. */
+  selected: string | null
 }
 
 export const EMPTY_SCENE: Scene = {
@@ -25,4 +33,6 @@ export const EMPTY_SCENE: Scene = {
   orientation: 'horizontal',
   image: null,
   markers: [],
+  icons: null,
+  selected: null,
 }
