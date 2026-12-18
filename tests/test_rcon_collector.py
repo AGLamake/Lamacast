@@ -129,8 +129,12 @@ class FakeServer:
             if kind == "players":
                 if self.players_status != 200:
                     return self.players_status, "internal error"
-                player = {"iD": "1", "name": self.player_name, "eosId": "SECRET-EOS",
-                          "worldPosition": {"x": 1.0, "y": 2.0, "z": 3.0}}
+                player = {
+                    "iD": "1",
+                    "name": self.player_name,
+                    "eosId": "SECRET-EOS",
+                    "worldPosition": {"x": 1.0, "y": 2.0, "z": 3.0},
+                }
                 lost = {"iD": "2", "name": "b", "worldPosition": {"x": 0, "y": 0, "z": 0}}
                 return 200, json.dumps({"players": [player, lost]})
             return 200, json.dumps({"kind": kind})
@@ -276,8 +280,7 @@ def test_each_match_gets_its_own_file(tmp_path: Path, monkeypatch: pytest.Monkey
     assert "tobruk_warfare-Warfare" in files[2]
 
 
-def test_remaining_time_jump_means_restart(tmp_path: Path,
-                                           monkeypatch: pytest.MonkeyPatch) -> None:
+def test_remaining_time_jump_means_restart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(collect, "SPLIT_DEBOUNCE", 0.5)
     server = FakeServer()
     out = tmp_path / "data"
@@ -395,8 +398,20 @@ def test_broken_surrogate_in_player_name(tmp_path: Path) -> None:
 def test_disk_errors_do_not_look_like_connection_loss(tmp_path: Path) -> None:
     server = FakeServer()
     out = tmp_path / "data"
-    args = collect.parse_args(["--host", "127.0.0.1", "--port", str(server.port), "--out", str(out),
-                               "--session-every", "0.1", "--players-every", "0.1"])
+    args = collect.parse_args(
+        [
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(server.port),
+            "--out",
+            str(out),
+            "--session-every",
+            "0.1",
+            "--players-every",
+            "0.1",
+        ]
+    )
     collector = collect.Collector(args, PASSWORD)
     real_write = collector.raw.write
     broken = {"on": False}
