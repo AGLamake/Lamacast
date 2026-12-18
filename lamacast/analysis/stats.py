@@ -1,7 +1,7 @@
 """Kills, deaths and score for a player, a squad or a whole side, as the scoreboard shows them."""
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from lamacast.model import Player, Score, Side
 
@@ -14,7 +14,7 @@ class Stats:
     kills: int = 0
     deaths: int = 0
     team_kills: int = 0
-    score: Score = Score()
+    score: Score = field(default_factory=Score)
 
     @property
     def kd(self) -> float:
