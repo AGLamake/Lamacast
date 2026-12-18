@@ -1,4 +1,5 @@
 import { findLayer, findMap } from '../catalog'
+import { territoryOf } from '../analysis/territory'
 import type { Spawn } from '../analysis/spawns'
 import type { Vehicle } from '../analysis/vehicles'
 import type { Icons } from '../map/icons'
@@ -43,5 +44,6 @@ export function sceneOf(
 ): Scene {
   const layer = frame ? (findLayer(frame.session.map) ?? null) : null
   const map = layer ? findMap(layer.map) : undefined
-  return { layer, orientation: map?.orientation ?? 'horizontal', markers, ...look }
+  const territory = frame && layer ? territoryOf(layer, map, frame.session) : null
+  return { layer, orientation: map?.orientation ?? 'horizontal', territory, markers, ...look }
 }

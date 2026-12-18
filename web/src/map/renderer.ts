@@ -37,6 +37,7 @@ const MARKER_RADIUS = 5
 export function drawMap(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
   ctx.clearRect(0, 0, viewport.width, viewport.height)
   drawImageLayer(ctx, viewport, camera, scene)
+  if (scene.visible.territory) drawTerritory(ctx, viewport, camera, scene)
   drawGrid(ctx, viewport, camera, scene)
   if (scene.visible.points) drawPoints(ctx, viewport, camera, scene)
   drawSpawns(ctx, viewport, camera, scene)
@@ -54,6 +55,43 @@ function drawImageLayer(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Sce
     ctx.fillStyle = '#1b212a'
     ctx.fillRect(left, top, size, size)
   }
+}
+
+/** Rows held by a side are tinted with its colour; rows in contest stay clear. */
+function drawTerritory(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
+  const territory = scene.territory
+  if (!territory) return
+  const vertical = scene.orientation === 'vertical'
+  const cell = (2 * WORLD_LIMIT) / CELLS
+  // The band is ten cells along its long side, split into five rows of two cells each.
+  const [columns, band] = vertical ? [2, 6] : [0, 10]
+  const [fromRow, rowCount] = vertical ? [0, 10] : [2, 6]
+  const along = vertical ? rowCount : band
+  const across = vertical ? band : rowCount
+  ctx.save()
+  ctx.globalAlpha = 0.22
+  territory.owners.forEach((owner, row) => {
+    if (owner === 'none') return
+    const start = (row * along) / territory.owners.length
+    const length = along / territory.owners.length
+    const [x, y] = vertical
+      ? toScreen(
+          camera,
+          viewport,
+          -WORLD_LIMIT + columns * cell,
+          -WORLD_LIMIT + (fromRow + start) * cell,
+        )
+      : toScreen(
+          camera,
+          viewport,
+          -WORLD_LIMIT + (columns + start) * cell,
+          -WORLD_LIMIT + fromRow * cell,
+        )
+    const [w, h] = vertical ? [across * cell, length * cell] : [length * cell, across * cell]
+    ctx.fillStyle = SIDE_COLOR[owner]
+    ctx.fillRect(x, y, w * camera.scale, h * camera.scale)
+  })
+  ctx.restore()
 }
 
 /** The playable band: ten columns by six rows of cells, with a 3 by 3 grid inside each. */

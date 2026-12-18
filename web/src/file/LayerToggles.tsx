@@ -1,7 +1,14 @@
 import { useTranslation } from 'react-i18next'
 import type { Visible } from '../map/scene'
 
-const ORDER: (keyof Visible)[] = ['points', 'players', 'garrisons', 'outposts', 'vehicles']
+const ORDER: (keyof Visible)[] = [
+  'territory',
+  'points',
+  'players',
+  'garrisons',
+  'outposts',
+  'vehicles',
+]
 
 interface Props {
   visible: Visible

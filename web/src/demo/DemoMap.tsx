@@ -47,6 +47,7 @@ export function DemoMap() {
       icons,
       spawns: [],
       vehicles: [],
+      territory: null,
       visible: ALL_VISIBLE,
       selected,
     }),

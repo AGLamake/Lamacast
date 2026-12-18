@@ -44,6 +44,7 @@
   },
   "layers": {
     "title": "Show",
+    "territory": "Territory",
     "points": "Capture points",
     "players": "Players",
     "garrisons": "Garrisons",

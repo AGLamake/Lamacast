@@ -1,4 +1,5 @@
 import type { Spawn } from '../analysis/spawns'
+import type { Territory } from '../analysis/territory'
 import type { Vehicle } from '../analysis/vehicles'
 import type { Layer } from '../catalog'
 import type { Icons } from './icons'
@@ -19,6 +20,7 @@ export interface Marker {
 
 /** Which things the map draws; each can be switched off. */
 export interface Visible {
+  territory: boolean
   points: boolean
   players: boolean
   garrisons: boolean
@@ -27,6 +29,7 @@ export interface Visible {
 }
 
 export const ALL_VISIBLE: Visible = {
+  territory: true,
   points: true,
   players: true,
   garrisons: true,
@@ -40,6 +43,8 @@ export interface Scene {
   orientation: 'horizontal' | 'vertical'
   /** The tactical map picture, if it is loaded. */
   image: CanvasImageSource | null
+  /** Who holds each row of the map; null when there is no session to tell. */
+  territory: Territory | null
   markers: readonly Marker[]
   spawns: readonly Spawn[]
   vehicles: readonly Vehicle[]
@@ -54,6 +59,7 @@ export const EMPTY_SCENE: Scene = {
   layer: null,
   orientation: 'horizontal',
   image: null,
+  territory: null,
   markers: [],
   spawns: [],
   vehicles: [],

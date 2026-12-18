@@ -1,7 +1,7 @@
 import { MODES, layersOf, objectivesOf } from '../catalog'
 import { centeredCamera, zoomAt } from './camera'
 import { drawMap } from './renderer'
-import { EMPTY_SCENE, type Scene } from './scene'
+import { ALL_VISIBLE, EMPTY_SCENE, type Scene } from './scene'
 import { RecordingCtx, marker } from './testing'
 
 const viewport = { width: 1000, height: 1000 }
@@ -215,6 +215,21 @@ describe('drawMap', () => {
       drawMap(none, viewport, centeredCamera(viewport), { ...withLayer, visible })
       expect(all.arcs).toHaveLength(objectivesOf(layer).length + 1)
       expect(none.arcs).toHaveLength(0)
+    })
+
+    it('tints the rows a side holds and nothing else', () => {
+      const territory = {
+        owners: ['allies', 'allies', 'none', 'axis', 'axis'] as const,
+        contested: [2],
+      }
+      const tinted = (over: Partial<Scene>) => {
+        const ctx = new RecordingCtx()
+        drawMap(ctx, viewport, centeredCamera(viewport), scene({ territory, ...over }))
+        return ctx.rects.filter((r) => r.color === '#4da3ff' || r.color === '#ff6a5c')
+      }
+      expect(tinted({}).map((r) => r.color)).toEqual(['#4da3ff', '#4da3ff', '#ff6a5c', '#ff6a5c'])
+      expect(tinted({ visible: { ...ALL_VISIBLE, territory: false } })).toHaveLength(0)
+      expect(tinted({ territory: null })).toHaveLength(0)
     })
 
     it('draws only the vehicle badge, and no spawns, while the icons load', () => {
