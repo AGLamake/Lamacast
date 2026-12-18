@@ -8,7 +8,12 @@ import json
 import random
 from pathlib import Path
 
-from lamacast.analysis import build_spawn_timeline, detect_vehicles
+from lamacast.analysis import (
+    build_spawn_timeline,
+    detect_vehicles,
+    side_stats,
+    squad_stats,
+)
 from lamacast.catalog import load_catalog
 from lamacast.model import (
     Chat,
@@ -108,6 +113,9 @@ def field_frames() -> list[Frame]:
                 Side.ALLIES,
                 unit="ABLE",
                 role="Rifleman",
+                kills=5,
+                deaths=2,
+                score=Score(combat=120, offense=40, defense=10, support=0),
                 position=at(1000, 2000)
                 if 5 <= second < 30
                 else at(30000, 30000)
@@ -120,6 +128,10 @@ def field_frames() -> list[Frame]:
                 Side.ALLIES,
                 unit="BAKER",
                 role="Medic",
+                kills=1,
+                deaths=0,
+                team_kills=1,
+                score=Score(combat=10, offense=0, defense=0, support=75),
                 position=at(1500, 2200)
                 if 20 <= second < 30
                 else at(32000, 30000)
@@ -152,6 +164,9 @@ def field_frames() -> list[Frame]:
                 Side.AXIS,
                 unit="ABLE",
                 role="Rifleman",
+                kills=3,
+                deaths=3,
+                score=Score(combat=60, offense=20, defense=30, support=5),
                 position=at(50000, -30000)
                 if 10 <= second < 35
                 else at(1200, 2000)
@@ -182,7 +197,34 @@ def field_analysis(frames: list[Frame]) -> dict:
         )
         for second in (10, 39, 41)
     }
-    return {"spawns": spawns, "vehicles": vehicles}
+    players = frames[10].players
+    stats = {
+        "sides": {
+            side.value: stats_row(side_stats(players, side)) for side in (Side.ALLIES, Side.AXIS)
+        },
+        "squads": {
+            side.value: {
+                unit: stats_row(row) for unit, row in sorted(squad_stats(players, side).items())
+            }
+            for side in (Side.ALLIES, Side.AXIS)
+        },
+    }
+    return {"spawns": spawns, "vehicles": vehicles, "stats": stats}
+
+
+def stats_row(row) -> list:
+    score = row.score
+    return [
+        row.size,
+        row.kills,
+        row.deaths,
+        row.team_kills,
+        score.combat,
+        score.offense,
+        score.defense,
+        score.support,
+        round(row.kd, 4),
+    ]
 
 
 def write(name: str, frames: list[Frame], events: list) -> Path:

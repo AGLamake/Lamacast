@@ -62,5 +62,24 @@
       "team": "Team",
       "unit": "Squad"
     }
+  },
+  "board": {
+    "title": "Scoreboard",
+    "show": "Scoreboard",
+    "hide": "Map",
+    "allies": "Allies",
+    "axis": "Axis",
+    "noSquad": "No squad",
+    "name": "Player",
+    "role": "Role",
+    "kills": "K",
+    "deaths": "D",
+    "kd": "K/D",
+    "teamKills": "TK",
+    "combat": "Combat",
+    "offense": "Offense",
+    "defense": "Defense",
+    "support": "Support",
+    "players": "players"
   }
 }

@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { RecordingReader } from '../recording'
 import { buildSpawnTimeline } from './spawns'
+import { kd, sidePlayers, squadStats, statsOf, type Stats } from './stats'
 import { detectVehicles } from './vehicles'
 
 const LCAST = resolve(dirname(fileURLToPath(import.meta.url)), '../../../tests/fixtures/lcast')
@@ -52,5 +53,38 @@ describe('the field recording', () => {
     const forward = [10, 29, 45, 61].map((s) => timeline.at(s * 1000))
     const backward = [61, 45, 29, 10].map((s) => timeline.at(s * 1000)).reverse()
     expect(backward).toEqual(forward)
+  })
+})
+
+describe('the scoreboard numbers', () => {
+  const row = (s: Stats) => [
+    s.size,
+    s.kills,
+    s.deaths,
+    s.teamKills,
+    s.combat,
+    s.offense,
+    s.defense,
+    s.support,
+    Math.round(kd(s) * 10_000) / 10_000,
+  ]
+
+  it('add up like the Python analysis', async () => {
+    const reader = await open('field.lcast')
+    const frame = (await reader.frameAt(10_000))!
+    const expected = (
+      stored as unknown as {
+        stats: { sides: Record<string, unknown>; squads: Record<string, Record<string, unknown>> }
+      }
+    ).stats
+    for (const side of ['allies', 'axis'] as const) {
+      expect(row(statsOf(sidePlayers(frame.players, side)))).toEqual(expected.sides[side])
+      const squads = Object.fromEntries(
+        [...squadStats(frame.players, side)]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([unit, s]) => [unit, row(s)]),
+      )
+      expect(squads).toEqual(expected.squads[side])
+    }
   })
 })

@@ -155,3 +155,16 @@ describe('kill feed and chat', () => {
     expect(within(chat).getByText(/привет <script>/)).toBeInTheDocument()
   })
 })
+
+describe('scoreboard', () => {
+  it('swaps the map for the table of the players and back', async () => {
+    renderApp()
+    await choose('field.lcast')
+    const toggle = await screen.findByRole('button', { name: 'Scoreboard' })
+    fireEvent.click(toggle)
+    expect(await screen.findByRole('region', { name: 'Allies' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Axis' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Map' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Allies' })).toBeNull())
+  })
+})

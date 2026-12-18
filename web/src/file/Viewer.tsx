@@ -11,6 +11,7 @@ import { useIcons } from '../map/useIcons'
 import { markersBetween } from './interpolate'
 import { ChatPanel } from '../panels/ChatPanel'
 import { KillFeed } from '../panels/KillFeed'
+import { Scoreboard } from '../panels/Scoreboard'
 import { clock } from '../panels/clock'
 import { chatOf, killsOf, lastBefore } from '../panels/feed'
 import { LayerToggles } from './LayerToggles'
@@ -44,6 +45,7 @@ export function Viewer({ reader, name, onClose }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const [timeline, setTimeline] = useState<SpawnTimeline | null>(null)
   const [visible, setVisible] = useState<Visible>(ALL_VISIBLE)
+  const [board, setBoard] = useState(false)
   const [events, setEvents] = useState<RecordedEvent[]>([])
   const icons = useIcons()
   const handle = useRef<MapHandle>(null)
@@ -109,13 +111,22 @@ export function Viewer({ reader, name, onClose }: Props) {
         {!reader.complete && <span className="text-amber-400">{t('file.cutOff')}</span>}
         <button
           type="button"
-          onClick={onClose}
+          aria-pressed={board}
+          onClick={() => setBoard((value) => !value)}
           className="ml-auto rounded border border-line px-3 py-1 hover:border-accent"
+        >
+          {board ? t('board.hide') : t('board.show')}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded border border-line px-3 py-1 hover:border-accent"
         >
           {t('file.close')}
         </button>
       </div>
-      <div className="flex min-h-0 flex-1 gap-3">
+      {board && <Scoreboard players={frame?.players ?? []} />}
+      <div className={board ? 'hidden' : 'flex min-h-0 flex-1 gap-3'}>
         <div className="relative min-w-0 flex-1">
           <MapView ref={handle} scene={scene} onSelect={setSelected} />
           <LayerToggles visible={visible} onChange={setVisible} />
