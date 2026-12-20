@@ -46,6 +46,17 @@ uv run lamacast serve --host 203.0.113.5 --port 7779
 uv run lamacast serve --replay match.lcast
 ```
 
+The desktop app shows the viewer in a window (on Windows it needs Microsoft Edge WebView2).
+Build the UI once, then start `lamacast-app` from `.venv/Scripts` with a double click, or watch
+and record a server; closing the window finishes the recording. Data, recordings and the log
+are kept in `%LocalAppData%\Lamacast` (`~/.local/share/lamacast` elsewhere):
+
+```bash
+cd web && npm ci && npm run build && cd ..
+uv run lamacast-app
+uv run lamacast-app --host 203.0.113.5 --port 7779   # password as for record
+```
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Third-party notices are in [NOTICE](NOTICE).

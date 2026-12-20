@@ -16,6 +16,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
+from lamacast.app.paths import data_dir
 from lamacast.connections.model import Connection
 
 FORMAT = "lamacast-connections"
@@ -52,10 +53,7 @@ def system_keychain() -> Keychain | None:
 
 
 def default_path() -> Path:
-    if sys.platform == "win32":
-        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-        return base / "Lamacast" / "connections.json"
-    return Path.home() / ".local" / "share" / "lamacast" / "connections.json"
+    return data_dir() / "connections.json"
 
 
 def b64(data: bytes) -> str:

@@ -10,14 +10,18 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# The desktop app: connections kept encrypted, the key in the system keychain.
+# The desktop app: its window, and connections kept encrypted with the key in the system keychain.
 app = [
     "cryptography>=44",
     "keyring>=25",
+    "pywebview>=6.2",
 ]
 
 [project.scripts]
 lamacast = "lamacast.cli:main"
+
+[project.gui-scripts]
+lamacast-app = "lamacast.app.main:main"
 
 [dependency-groups]
 dev = [
