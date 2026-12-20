@@ -50,7 +50,7 @@ class StreamHub:
         if self.ended:
             subscription.deliver(None)
         self._clients.add(subscription)
-        state = self._latest and protocol.snapshot(self._latest, self._events)
+        state = protocol.snapshot(self._latest, self._events) if self._latest else None
         return state, subscription
 
     def leave(self, subscription: Subscription[str]) -> None:

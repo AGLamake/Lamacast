@@ -12,7 +12,7 @@ from typing import Self
 from urllib.parse import parse_qs, urlsplit
 
 from websockets.asyncio.server import Server, ServerConnection, serve
-from websockets.exceptions import ConnectionClosed
+from websockets.exceptions import ConnectionClosed, ConnectionClosedError
 from websockets.http11 import Request, Response
 
 from lamacast.service import protocol
@@ -131,8 +131,9 @@ class StreamServer:
         feeder = asyncio.create_task(self._feed(connection))
         try:
             # The stream takes no messages, but reading is how a client leaving is noticed.
-            async for _ in connection:
-                pass
+            with contextlib.suppress(ConnectionClosedError):  # it may leave without a goodbye
+                async for _ in connection:
+                    pass
         finally:
             feeder.cancel()
             with contextlib.suppress(asyncio.CancelledError, ConnectionClosed):

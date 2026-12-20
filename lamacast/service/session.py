@@ -134,6 +134,10 @@ class ObservationSession:
         if seconds > 0:
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._stopping.wait(), seconds)
+        else:
+            # A recording played flat out never waits on anything, so give way here,
+            # or clients could not even connect until the replay is over.
+            await asyncio.sleep(0)
         return self._stopping.is_set()
 
     async def _finish(self, reason: str) -> None:

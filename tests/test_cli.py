@@ -5,10 +5,12 @@ from types import TracebackType
 from typing import Any
 
 import pytest
+from websockets.asyncio.client import connect
 
 from lamacast import cli
 from lamacast.model import AnyEvent, Frame, GameMode, MatchEnd, Player, Position, Session, Side
 from lamacast.recording import RecordingReader
+from lamacast.service import LivePacing, ReplayPacing
 from lamacast.sources import RconSource, SourceEndedError
 from tests.fake_rcon import FakeRconServer
 
@@ -186,3 +188,94 @@ def test_export_log_says_so_about_a_file_that_is_not_a_recording(
     assert cli.main(["export-log", str(FIXTURES / "not_lcast.lcast")]) == 1
     assert capsys.readouterr().err.startswith("error:")
     assert cli.main(["export-log", str(tmp_path / "missing.lcast")]) == 1
+
+
+def test_serve_listens_on_this_computer_only_by_default() -> None:
+    args = cli.build_parser().parse_args(["serve", "--replay", "m.lcast"])
+    assert args.listen == "127.0.0.1"
+    assert args.listen_port == 7790
+
+
+def test_serve_a_live_server_needs_its_port() -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["serve", "--host", "127.0.0.1"])
+
+
+def test_serve_beyond_this_computer_makes_up_a_token(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[dict[str, Any]] = []
+
+    async def fake_serve(*args: Any, **options: Any) -> None:
+        seen.append(options)
+
+    monkeypatch.setattr(cli, "serve", fake_serve)
+    monkeypatch.delenv(cli.TOKEN_VARIABLE, raising=False)
+    replay = str(FIXTURES / "warfare.lcast")
+    cli.main(["serve", "--replay", replay])
+    cli.main(["serve", "--replay", replay, "--listen", "0.0.0.0"])
+    monkeypatch.setenv(cli.TOKEN_VARIABLE, "mine")
+    cli.main(["serve", "--replay", replay])
+
+    assert seen[0]["token"] is None
+    assert len(seen[1]["token"]) >= 24
+    assert seen[2]["token"] == "mine"
+
+
+def test_serve_says_so_about_a_missing_recording(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli.main(["serve", "--replay", str(tmp_path / "none.lcast")]) == 1
+    assert "error:" in capsys.readouterr().err
+
+
+async def stream_url(capsys: pytest.CaptureFixture[str]) -> str:
+    """The address `serve` prints once it listens."""
+    printed = ""
+    async with asyncio.timeout(5):
+        while "streaming at" not in printed:
+            await asyncio.sleep(0.01)
+            printed += capsys.readouterr().out
+    return printed.split("streaming at ")[1].split(",")[0]
+
+
+def test_serve_streams_a_recording_to_the_end(capsys: pytest.CaptureFixture[str]) -> None:
+    async def go() -> list[dict[str, Any]]:
+        source = Match([frame(i) for i in range(1, 6)])
+        task = asyncio.create_task(
+            cli.serve(source, ReplayPacing(0), "replay", host="127.0.0.1", port=0)
+        )
+        async with connect(await stream_url(capsys)) as client:
+            messages = [json.loads(text) async for text in client]
+        await task
+        return messages
+
+    messages = asyncio.run(go())
+    assert messages[0] == {"type": "hello", "protocol": 1, "app": "0.1.0", "source": "replay"}
+    assert messages[-1] == {"type": "end", "reason": "match"}
+    assert messages[-2]["frame"]["t"] == 5 * SECOND
+
+
+def test_ctrl_c_tells_the_clients_the_stream_was_stopped(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    class Endless(Match):
+        async def read_frame(self) -> Frame:
+            self.index += 1
+            return frame(self.index + 1)
+
+    async def go() -> dict[str, Any]:
+        source = Endless([])
+        task = asyncio.create_task(
+            cli.serve(source, LivePacing(0.01), "live", host="127.0.0.1", port=0)
+        )
+        async with connect(await stream_url(capsys)) as client:
+            await client.recv()
+            task.cancel()  # what asyncio.run does on Ctrl+C
+            last: dict[str, Any] = [json.loads(text) async for text in client][-1]
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert source.closed
+        return last
+
+    assert asyncio.run(go()) == {"type": "end", "reason": "stopped"}

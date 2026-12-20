@@ -362,3 +362,23 @@ def test_the_stream_from_the_rcon_server_matches_the_replay(
         assert now.events == was.events
         assert (now.allies.kills, now.axis.kills) == (was.allies.kills, was.axis.kills)
     assert any(u.events for u in seen)
+
+
+def test_a_stream_without_pauses_still_lets_other_tasks_run() -> None:
+    async def go() -> int:
+        frames = [frame(i) for i in range(1, 200)]
+        session = ObservationSession(ScriptedSource(frames), pacing=ReplayPacing(0))
+        ticks = 0
+
+        async def other() -> None:
+            nonlocal ticks
+            while True:
+                ticks += 1
+                await asyncio.sleep(0)
+
+        ticker = asyncio.create_task(other())
+        await session.run()
+        ticker.cancel()
+        return ticks
+
+    assert asyncio.run(go()) > 100

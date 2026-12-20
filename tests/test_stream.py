@@ -8,8 +8,7 @@ from websockets.asyncio.client import connect
 
 from lamacast.analysis import Spawn, SpawnKind, Stats, Vehicle, VehicleKind
 from lamacast.model import AnyEvent, Frame, Score, Side, event_from_dict, frame_from_dict
-from lamacast.service import LivePacing, ObservationSession, StreamHub, StreamServer
-from lamacast.service import protocol
+from lamacast.service import LivePacing, ObservationSession, StreamHub, StreamServer, protocol
 from lamacast.service.server import is_loopback
 from lamacast.sources import SourceEndedError
 from tests.test_service import frame, kill
@@ -275,14 +274,16 @@ async def handshake(
 def test_a_client_receives_hello_the_updates_and_the_end() -> None:
     async def go() -> list[Message]:
         stream = Stream()
-        async with StreamServer(stream.hub, "live", port=0) as server:
-            async with connect(server.url) as client:
-                hello = decode(str(await client.recv()))
-                stream.start()
-                stream.source.put(1, kill(1000))
-                stream.source.put(2)
-                await stream.finish()
-                return [hello] + [decode(str(text)) async for text in client]
+        async with (
+            StreamServer(stream.hub, "live", port=0) as server,
+            connect(server.url) as client,
+        ):
+            hello = decode(str(await client.recv()))
+            stream.start()
+            stream.source.put(1, kill(1000))
+            stream.source.put(2)
+            await stream.finish()
+            return [hello] + [decode(str(text)) async for text in client]
 
     messages = run(go)
     assert [m["type"] for m in messages] == ["hello", "update", "update", "end"]
@@ -292,14 +293,17 @@ def test_a_client_receives_hello_the_updates_and_the_end() -> None:
 def test_a_client_joining_mid_stream_starts_from_a_snapshot() -> None:
     async def go() -> list[str]:
         stream = Stream()
+        _, first = stream.hub.join()
         stream.start()
         stream.source.put(1, kill(1000))
-        await until(lambda: stream.hub.join()[0] is not None)
-        async with StreamServer(stream.hub, "live", port=0) as server:
-            async with connect(server.url) as client:
-                kinds = [decode(str(await client.recv()))["type"] for _ in range(2)]
-                await stream.finish()
-                return kinds + [decode(str(text))["type"] async for text in client]
+        await anext(first)
+        async with (
+            StreamServer(stream.hub, "live", port=0) as server,
+            connect(server.url) as client,
+        ):
+            kinds = [decode(str(await client.recv()))["type"] for _ in range(2)]
+            await stream.finish()
+            return kinds + [decode(str(text))["type"] async for text in client]
 
     assert run(go) == ["hello", "snapshot", "end"]
 
@@ -316,6 +320,21 @@ def test_closing_the_server_ends_the_stream_for_clients_that_wait() -> None:
         await stream.finish()
 
     run(go)
+
+
+def test_a_client_that_vanishes_is_not_an_error(caplog: pytest.LogCaptureFixture) -> None:
+    async def go() -> None:
+        stream = Stream()
+        stream.start()
+        async with StreamServer(stream.hub, "live", port=0) as server:
+            client = await connect(server.url)
+            await client.recv()
+            client.transport.abort()
+            await asyncio.sleep(0.1)
+        await stream.finish()
+
+    run(go)
+    assert not [r for r in caplog.records if r.levelname == "ERROR"]
 
 
 def test_the_server_listens_only_on_loopback_by_default() -> None:
@@ -352,7 +371,10 @@ def test_requests_from_unknown_hosts_and_pages_are_refused(
     assert run(go) == status
 
 
-@pytest.mark.parametrize(("path", "status"), [("/stream", 401), ("/stream?token=nope", 401), ("/stream?token=s3cret", 101)])
+@pytest.mark.parametrize(
+    ("path", "status"),
+    [("/stream", 401), ("/stream?token=nope", 401), ("/stream?token=s3cret", 101)],
+)
 def test_a_token_is_required_when_set(path: str, status: int) -> None:
     async def go() -> int:
         stream = Stream()

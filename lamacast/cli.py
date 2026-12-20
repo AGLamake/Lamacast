@@ -1,10 +1,11 @@
-"""The `lamacast` command: record a match without a window, convert and export recordings."""
+"""The `lamacast` command: record or stream a match, convert and export recordings."""
 
 import argparse
 import asyncio
 import contextlib
 import getpass
 import os
+import secrets
 import sys
 from collections.abc import Sequence
 from contextlib import AbstractAsyncContextManager
@@ -15,10 +16,21 @@ from lamacast.model import MatchEnd
 from lamacast.recording import RecordingError, RecordingReader, RecordingWriter
 from lamacast.recording.convert import convert_all, expand
 from lamacast.recording.textlog import render_log, timezone_of
-from lamacast.service import BackgroundRecorder, LivePacing, ObservationSession, Update
-from lamacast.sources import RconSource, Source, SourceError
+from lamacast.service import (
+    BackgroundRecorder,
+    LivePacing,
+    ObservationSession,
+    Pacing,
+    ReplayPacing,
+    StreamHub,
+    StreamServer,
+    Update,
+)
+from lamacast.service.server import DEFAULT_PORT, is_loopback
+from lamacast.sources import RconSource, RecordingSource, Source, SourceError
 
 PASSWORD_VARIABLE = "LAMACAST_RCON_PASSWORD"
+TOKEN_VARIABLE = "LAMACAST_STREAM_TOKEN"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -35,6 +47,32 @@ def build_parser() -> argparse.ArgumentParser:
     )
     record.add_argument("--interval", type=float, default=1.0, help="seconds between polls")
     record.epilog = f"The RCON password is read from {PASSWORD_VARIABLE} or asked for."
+
+    serve = commands.add_parser("serve", help="stream a live server or a recording over WebSocket")
+    what = serve.add_mutually_exclusive_group(required=True)
+    what.add_argument("--host", help="server address, for a live stream")
+    what.add_argument("--replay", type=Path, help="a .lcast file to stream")
+    serve.add_argument("--port", type=int, help="RCON port")
+    serve.add_argument("--interval", type=float, default=1.0, help="seconds between polls")
+    serve.add_argument(
+        "--speed", type=float, default=1.0, help="replay speed; 0 sends the recording at once"
+    )
+    serve.add_argument(
+        "--listen", default="127.0.0.1", help="address to listen on (default: this computer only)"
+    )
+    serve.add_argument("--listen-port", type=int, default=DEFAULT_PORT, help="port to listen on")
+    serve.add_argument(
+        "--allow-origin",
+        action="append",
+        default=[],
+        metavar="URL",
+        help="a web page allowed to connect, e.g. http://localhost:5173; may be repeated",
+    )
+    serve.epilog = (
+        f"The RCON password is read from {PASSWORD_VARIABLE} or asked for. Clients must bring "
+        f"the token from {TOKEN_VARIABLE}, if it is set; when listening beyond this computer "
+        "without it, a token is made up and printed."
+    )
 
     convert = commands.add_parser("convert", help="convert prototype .jsonl recordings to .lcast")
     convert.add_argument("paths", nargs="+", type=Path, help="files, or folders with .jsonl files")
@@ -56,7 +94,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command == "serve":
+        if args.host and args.port is None:
+            parser.error("--host needs --port")
+        return run_serve(args)
     if args.command == "convert":
         return 1 if convert_all(expand(args.paths), args.out) else 0
     if args.command == "export-log":
@@ -122,6 +165,77 @@ async def record(
             session.stop()
             with contextlib.suppress(asyncio.CancelledError):
                 await runner
+
+
+def run_serve(args: argparse.Namespace) -> int:
+    token = os.environ.get(TOKEN_VARIABLE)
+    if not token and not is_loopback(args.listen):
+        token = secrets.token_urlsafe(24)
+    try:
+        connection, pacing, kind = open_source(args)
+        asyncio.run(
+            serve(
+                connection,
+                pacing,
+                kind,
+                host=args.listen,
+                port=args.listen_port,
+                token=token,
+                origins=args.allow_origin,
+            )
+        )
+    except KeyboardInterrupt:
+        pass  # clients were told the stream ended
+    except SourceError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    except OSError as error:
+        print(f"error: cannot listen on {args.listen}:{args.listen_port}: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def open_source(
+    args: argparse.Namespace,
+) -> tuple[AbstractAsyncContextManager[Source], Pacing, str]:
+    if args.replay:
+        recording = RecordingSource(args.replay)
+        return contextlib.nullcontext(recording), ReplayPacing(args.speed), "replay"
+    password = os.environ.get(PASSWORD_VARIABLE) or getpass.getpass("RCON password: ")
+    return RconSource(args.host, args.port, password), LivePacing(args.interval), "live"
+
+
+async def serve(
+    connection: AbstractAsyncContextManager[Source],
+    pacing: Pacing,
+    kind: str,
+    *,
+    host: str,
+    port: int,
+    token: str | None = None,
+    origins: Sequence[str] = (),
+) -> None:
+    """Stream until the source ends or the task is cancelled; clients always hear the end."""
+    async with connection as source:
+        session = ObservationSession(source, pacing=pacing)
+        hub = StreamHub(session)
+        async with StreamServer(
+            hub, kind, host=host, port=port, token=token, origins=origins
+        ) as server:
+            print(f"streaming at {server.url}, Ctrl+C to stop", flush=True)
+            if not is_loopback(host):
+                print("anyone who can reach this address and has the token sees the live map")
+            runner = asyncio.create_task(session.run())
+            relay = asyncio.create_task(hub.run())
+            try:
+                # Shielded, so Ctrl+C stops the session cleanly instead of cancelling it.
+                await asyncio.shield(runner)
+            finally:
+                session.stop()
+                try:
+                    await runner
+                finally:
+                    await relay
 
 
 def match_is_over(update: Update, map_name: str) -> bool:
