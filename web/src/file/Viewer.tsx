@@ -2,13 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { findLayer, findMap } from '../catalog'
 import { buildSpawnTimeline, type SpawnTimeline } from '../analysis/spawns'
-import { detectVehicles, playersInside } from '../analysis/vehicles'
 import { ALL_VISIBLE, type Visible } from '../map/scene'
 import { MapView, type MapHandle } from '../map/MapView'
 import { useMapImage } from '../map/useMapImage'
 import type { Frame, RecordedEvent, RecordingReader } from '../recording'
 import { useIcons } from '../map/useIcons'
-import { markersBetween } from './interpolate'
 import { ChatPanel } from '../panels/ChatPanel'
 import { KillFeed } from '../panels/KillFeed'
 import { downloadLog } from '../log/download'
@@ -19,7 +17,7 @@ import { Timeline } from '../replay/Timeline'
 import { usePlayback } from '../replay/usePlayback'
 import { LayerToggles } from './LayerToggles'
 import { covers, surrounding } from './surrounding'
-import { sceneOf } from './scene'
+import { sceneBetween } from './view'
 
 const FEED_LINES = 30
 
@@ -95,19 +93,17 @@ export function Viewer({ reader, name, onClose }: Props) {
   const frame = frames?.before ?? null
   const map = frame ? findMap(findLayer(frame.session.map)?.map ?? '') : undefined
   const image = useMapImage(map)
-  const scene = useMemo(() => {
-    const vehicles = frame ? detectVehicles(frame.players) : []
-    const inside = playersInside(vehicles)
-    const moving = frames ? markersBetween(frames.before, frames.after, time) : []
-    return sceneOf(frame, visible.vehicles ? moving.filter((m) => !inside.has(m.id)) : moving, {
-      image,
-      icons,
-      selected,
-      spawns: timeline?.at(time) ?? [],
-      vehicles,
-      visible,
-    })
-  }, [frame, frames, time, image, icons, selected, timeline, visible])
+  const scene = useMemo(
+    () =>
+      sceneBetween(frames, time, {
+        image,
+        icons,
+        selected,
+        spawns: timeline?.at(time) ?? [],
+        visible,
+      }),
+    [frames, time, image, icons, selected, timeline, visible],
+  )
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">

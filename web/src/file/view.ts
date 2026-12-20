@@ -1,0 +1,25 @@
+import type { Spawn } from '../analysis/spawns'
+import { detectVehicles, playersInside } from '../analysis/vehicles'
+import type { Icons } from '../map/icons'
+import type { Scene, Visible } from '../map/scene'
+import { markersBetween } from './interpolate'
+import { sceneOf } from './scene'
+import type { Pair } from './surrounding'
+
+export interface Look {
+  image: CanvasImageSource | null
+  icons: Icons | null
+  selected: string | null
+  spawns: readonly Spawn[]
+  visible: Visible
+}
+
+/** The map at `time` between two frames, the same for a recording and a live stream. */
+export function sceneBetween(frames: Pair | null, time: number, look: Look): Scene {
+  const frame = frames?.before ?? null
+  const vehicles = frame ? detectVehicles(frame.players) : []
+  const inside = playersInside(vehicles)
+  const moving = frames ? markersBetween(frames.before, frames.after, time) : []
+  const markers = look.visible.vehicles ? moving.filter((m) => !inside.has(m.id)) : moving
+  return sceneOf(frame, markers, { ...look, vehicles })
+}

@@ -96,5 +96,15 @@
     "export": "Download log",
     "exporting": "Preparing…",
     "hint": "The full match log as a text file, in your time zone"
+  },
+  "live": {
+    "live": "LIVE",
+    "replay": "REPLAY",
+    "connecting": "Connecting…",
+    "ended": "The stream has ended",
+    "lost": "Connection lost",
+    "retry": "Reconnect",
+    "version": "This stream is from a newer Lamacast: please update.",
+    "close": "Disconnect"
   }
 }

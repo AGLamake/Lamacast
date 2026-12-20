@@ -38,6 +38,19 @@ The page opens a `.lcast` file in two ways:
 
 `?demo` shows the demo map with moving players instead.
 
+## Following a stream
+
+`lamacast serve` streams a live server or a recording over WebSocket ([protocol](../docs/protocol.md)),
+and the page shows it with the same map, panels and scoreboard as a recording:
+
+- `?live` connects to `/stream` on the server that served the page (the app window);
+- `?stream=ws://127.0.0.1:7790/stream` connects to that address. From the dev server, start
+  `lamacast serve ... --allow-origin http://localhost:5173`, or the server refuses the page.
+
+A token goes into the fragment, `#token=...`: it never reaches a server log, and the page drops
+it from the address bar once read. The map runs one update behind the latest, so players glide
+between updates.
+
 ## Publishing
 
 The workflow `.github/workflows/pages.yml` builds the page on every push to `main` and
