@@ -1,4 +1,5 @@
 import asyncio
+import dataclasses
 import json
 from collections.abc import Callable, Coroutine
 from typing import Any
@@ -7,13 +8,27 @@ import pytest
 from websockets.asyncio.client import connect
 
 from lamacast.analysis import Spawn, SpawnKind, Stats, Vehicle, VehicleKind
-from lamacast.model import AnyEvent, Frame, Score, Side, event_from_dict, frame_from_dict
+from lamacast.model import (
+    AnyEvent,
+    Frame,
+    GameMode,
+    MatchStart,
+    Score,
+    Side,
+    event_from_dict,
+    frame_from_dict,
+)
 from lamacast.service import LivePacing, ObservationSession, StreamHub, StreamServer, protocol
 from lamacast.service.server import is_loopback
 from lamacast.sources import SourceEndedError
 from tests.test_service import frame, kill
 
 type Message = dict[str, Any]
+
+
+def frame_on(map_name: str, second: int) -> Frame:
+    base = frame(second)
+    return Frame(base.t, dataclasses.replace(base.session, map_name=map_name), base.players)
 
 
 class QueueSource:
@@ -170,6 +185,28 @@ def test_a_late_client_gets_every_event_so_far_and_then_only_new_ones() -> None:
     assert snapshot["frame"]["t"] == 2000
     assert [e["t"] for e in snapshot["events"]] == [1000, 2000]
     assert [e["t"] for e in update["events"]] == [3000]
+
+
+def test_a_snapshot_holds_only_the_events_of_the_current_match() -> None:
+    async def go() -> tuple[Message, Message]:
+        stream = Stream()
+        _, early = stream.hub.join()
+        stream.start()
+        stream.source.put(1, kill(1000))
+        stream.source.put(2, MatchStart(t=2000, at=None, map_name="FOY", mode=GameMode.WARFARE))
+        stream.source.put(3, kill(3000))
+        for _ in range(3):
+            await anext(early)
+        after_start = decode(stream.hub.join()[0])
+        stream.source.items.put_nowait((frame_on("utahbeach_warfare", 4), [kill(4000)]))
+        await anext(early)
+        after_new_map = decode(stream.hub.join()[0])
+        await stream.finish()
+        return after_start, after_new_map
+
+    after_start, after_new_map = run(go)
+    assert [e["t"] for e in after_start["events"]] == [2000, 3000]
+    assert [e["t"] for e in after_new_map["events"]] == [4000]
 
 
 def test_a_client_that_lags_too_far_loses_updates_and_knows_it() -> None:

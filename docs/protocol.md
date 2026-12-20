@@ -96,7 +96,8 @@ recording.
 
 ### snapshot
 
-The same fields as `update`, but `events` holds every event of the stream so far. A client
+The same fields as `update`, but `events` holds every event of the current match so far: the
+history starts over with a `match_start` event or a new map. A client
 replaces everything it holds with a snapshot.
 
 A client that connects after the stream has started gets a snapshot right after `hello`. A client

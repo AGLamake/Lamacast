@@ -1,6 +1,6 @@
 """Shares one observation session with clients that join and leave while it runs."""
 
-from lamacast.model import AnyEvent
+from lamacast.model import AnyEvent, MatchStart
 from lamacast.service import protocol
 from lamacast.service.session import ObservationSession, Subscription
 from lamacast.service.update import Update
@@ -9,7 +9,7 @@ CLIENT_QUEUE = 120  # updates a client may lag behind before it is sent a snapsh
 
 
 class StreamHub:
-    """Keeps the latest update and every event of the session, and fans updates out as text.
+    """Keeps the latest update and the events of the match, and fans updates out as text.
 
     Each update is encoded once, whatever the number of clients. A client that joins late, or
     falls more than `client_queue` updates behind, starts over from a snapshot.
@@ -32,6 +32,8 @@ class StreamHub:
     async def run(self) -> None:
         """Pass the session on to the clients until it ends."""
         async for update in self._updates:
+            if self._starts_match(update):
+                self._events.clear()
             self._latest = update
             self._events.extend(update.events)
             message = protocol.update_message(update)
@@ -40,6 +42,16 @@ class StreamHub:
         self.ended = True
         for client in self._clients:
             client.deliver(None)
+
+    def _starts_match(self, update: Update) -> bool:
+        """A live server goes on from match to match; a snapshot holds only the current one."""
+        if any(isinstance(event, MatchStart) for event in update.events):
+            return True
+        previous = self._latest
+        return (
+            previous is not None
+            and previous.frame.session.map_name != update.frame.session.map_name
+        )
 
     def join(self) -> tuple[str | None, Subscription[str]]:
         """A snapshot of the state so far (None before the first update) and the updates after it.
