@@ -9,11 +9,19 @@ dependencies = [
     "websockets>=15,<18",
 ]
 
+[project.optional-dependencies]
+# The desktop app: connections kept encrypted, the key in the system keychain.
+app = [
+    "cryptography>=44",
+    "keyring>=25",
+]
+
 [project.scripts]
 lamacast = "lamacast.cli:main"
 
 [dependency-groups]
 dev = [
+    "lamacast[app]",
     "pytest>=8",
     "ruff>=0.8",
     "mypy>=1.13",
