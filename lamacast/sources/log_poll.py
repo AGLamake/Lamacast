@@ -20,8 +20,10 @@ class LogPoller:
 
     overlap: int = 10
     max_window: int = 300
+    quiet_start: bool = False  # the first answer is history from before we came: only remember it
     _last_poll: float | None = None
     _delivered: dict[Key, int] = field(default_factory=dict)
+    _horizon: int = 0  # lines older than this were forgotten, so they could only come twice
 
     def window(self, now: float) -> int:
         """Seconds to ask for at monotonic time `now`."""
@@ -32,9 +34,10 @@ class LogPoller:
 
     def accept(self, entries: list[Any], now: float, t: int) -> list[AnyEvent]:
         """Events from `entries` not delivered before; `t` is the recording clock now, in ms."""
+        first = self._last_poll is None
         self._last_poll = now
         fresh = self._fresh(entries)
-        events = self._timed(fresh, t)
+        events = [] if first and self.quiet_start else self._timed(fresh, t)
         self._forget_old()
         return events
 
@@ -44,7 +47,7 @@ class LogPoller:
         fresh = []
         for entry in entries:
             line = split_line(entry.get("message", "")) if isinstance(entry, dict) else None
-            if line is None:
+            if line is None or line[0] < self._horizon:
                 continue
             seen[line] = seen.get(line, 0) + 1
             if seen[line] > self._delivered.get(line, 0):
@@ -72,5 +75,6 @@ class LogPoller:
         if not self._delivered:
             return
         horizon = max(seconds for seconds, _ in self._delivered) - self.max_window - self.overlap
+        self._horizon = max(self._horizon, horizon)
         for key in [key for key in self._delivered if key[0] < horizon]:
             del self._delivered[key]

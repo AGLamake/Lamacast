@@ -1,9 +1,11 @@
 """Log events the server does not announce but the frames show: roles, squads, levels, captures."""
 
+import dataclasses
 from collections.abc import Iterable
 
 from lamacast.model import (
     AnyEvent,
+    Chat,
     Frame,
     GameMode,
     LevelUp,
@@ -19,6 +21,37 @@ from lamacast.model import (
 from lamacast.model.players import PlayerRef
 
 POINT_MODES = {GameMode.WARFARE, GameMode.OFFENSIVE}
+
+
+class FrameWatch:
+    """The last two frames a live source read, for what only the frames can tell."""
+
+    def __init__(self) -> None:
+        self._frames: list[Frame] = []
+        self._derived_from: Frame | None = None
+
+    def add(self, frame: Frame) -> None:
+        self._frames = [*self._frames[-1:], frame]
+
+    def derived(self) -> list[AnyEvent]:
+        """What the last two frames show that the log does not say, once per frame."""
+        if not self._frames or self._frames[-1] is self._derived_from:
+            return []
+        self._derived_from = self._frames[-1]
+        previous = self._frames[-2] if len(self._frames) > 1 else None
+        return derive_events(previous, self._frames[-1])
+
+    def with_units(self, events: list[AnyEvent]) -> list[AnyEvent]:
+        """Squad chat lines say nothing of the squad; the latest frame knows it."""
+        if not self._frames:
+            return events
+        units = {p.id: p.unit for p in self._frames[-1].players}
+        return [
+            dataclasses.replace(event, unit=units.get(event.player.id, ""))
+            if isinstance(event, Chat) and event.channel.value == "unit"
+            else event
+            for event in events
+        ]
 
 
 def derive_events(previous: Frame | None, frame: Frame) -> list[AnyEvent]:
