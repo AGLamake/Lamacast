@@ -27,9 +27,14 @@ from lamacast.service import (
     Update,
 )
 from lamacast.service.server import DEFAULT_PORT, is_loopback
-from lamacast.sources import RconSource, RecordingSource, Source, SourceError
+from lamacast.sources import CrconSource, RconSource, RecordingSource, Source, SourceError
 
 PASSWORD_VARIABLE = "LAMACAST_RCON_PASSWORD"
+CRCON_TOKEN_VARIABLE = "LAMACAST_CRCON_TOKEN"
+SECRETS_HELP = (
+    f"The RCON password is read from {PASSWORD_VARIABLE}, the CRCON token from "
+    f"{CRCON_TOKEN_VARIABLE}; either is asked for if not set."
+)
 TOKEN_VARIABLE = "LAMACAST_STREAM_TOKEN"
 
 
@@ -40,20 +45,27 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
 
     record = commands.add_parser("record", help="record the running match of a server")
-    record.add_argument("--host", required=True, help="server address")
-    record.add_argument("--port", type=int, required=True, help="RCON port")
+    server = record.add_mutually_exclusive_group(required=True)
+    server.add_argument("--host", help="server address, read over RCON")
+    server.add_argument("--crcon", metavar="URL", help="CRCON address, read with a view-only token")
+    record.add_argument("--port", type=int, help="RCON port")
     record.add_argument(
         "-o", "--out", type=Path, default=Path("recordings"), help="folder for the recording"
     )
-    record.add_argument("--interval", type=float, default=1.0, help="seconds between polls")
-    record.epilog = f"The RCON password is read from {PASSWORD_VARIABLE} or asked for."
+    record.add_argument(
+        "--interval", type=float, help="seconds between polls (default: 1, through CRCON 2)"
+    )
+    record.epilog = SECRETS_HELP
 
     serve = commands.add_parser("serve", help="stream a live server or a recording over WebSocket")
     what = serve.add_mutually_exclusive_group(required=True)
-    what.add_argument("--host", help="server address, for a live stream")
+    what.add_argument("--host", help="server address, for a live stream over RCON")
+    what.add_argument("--crcon", metavar="URL", help="CRCON address, for a live stream through it")
     what.add_argument("--replay", type=Path, help="a .lcast file to stream")
     serve.add_argument("--port", type=int, help="RCON port")
-    serve.add_argument("--interval", type=float, default=1.0, help="seconds between polls")
+    serve.add_argument(
+        "--interval", type=float, help="seconds between polls (default: 1, through CRCON 2)"
+    )
     serve.add_argument(
         "--speed", type=float, default=1.0, help="replay speed; 0 sends the recording at once"
     )
@@ -69,7 +81,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="a web page allowed to connect, e.g. http://localhost:5173; may be repeated",
     )
     serve.epilog = (
-        f"The RCON password is read from {PASSWORD_VARIABLE} or asked for. Clients must bring "
+        f"{SECRETS_HELP} Clients must bring "
         f"the token from {TOKEN_VARIABLE}, if it is set; when listening beyond this computer "
         "without it, a token is made up and printed."
     )
@@ -96,9 +108,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if getattr(args, "host", None) and args.port is None:
+        parser.error("--host needs --port")
     if args.command == "serve":
-        if args.host and args.port is None:
-            parser.error("--host needs --port")
         return run_serve(args)
     if args.command == "convert":
         return 1 if convert_all(expand(args.paths), args.out) else 0
@@ -126,11 +138,10 @@ def run_export(args: argparse.Namespace) -> int:
 
 
 def run_record(args: argparse.Namespace) -> int:
-    password = os.environ.get(PASSWORD_VARIABLE) or getpass.getpass("RCON password: ")
-    source = RconSource(args.host, args.port, password)
+    source = live_source(args)
     path = args.out / f"match_{datetime.now():%Y%m%d_%H%M%S}.lcast"
     try:
-        asyncio.run(record(source, path, args.interval))
+        asyncio.run(record(source, path, poll_interval(args)))
     except KeyboardInterrupt:
         pass  # the recording was finished while stopping
     except SourceError as error:
@@ -201,8 +212,21 @@ def open_source(
     if args.replay:
         recording = RecordingSource(args.replay)
         return contextlib.nullcontext(recording), ReplayPacing(args.speed), "replay"
+    return live_source(args), LivePacing(poll_interval(args)), "live"
+
+
+def live_source(args: argparse.Namespace) -> AbstractAsyncContextManager[Source]:
+    """The game server over RCON or through CRCON; secrets never come from the command line."""
+    if args.crcon:
+        token = os.environ.get(CRCON_TOKEN_VARIABLE) or getpass.getpass("CRCON token: ")
+        return CrconSource(args.crcon, token)
     password = os.environ.get(PASSWORD_VARIABLE) or getpass.getpass("RCON password: ")
-    return RconSource(args.host, args.port, password), LivePacing(args.interval), "live"
+    return RconSource(args.host, args.port, password)
+
+
+def poll_interval(args: argparse.Namespace) -> float:
+    """Each poll of CRCON's player list is a request to the game server, so ask it less often."""
+    return float(args.interval or (2.0 if args.crcon else 1.0))
 
 
 async def serve(

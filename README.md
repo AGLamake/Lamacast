@@ -32,6 +32,8 @@ recordings of the old prototype and write the full match log of a recording as a
 ```bash
 export LAMACAST_RCON_PASSWORD=...        # or you will be asked
 uv run lamacast record --host 203.0.113.5 --port 7779
+export LAMACAST_CRCON_TOKEN=...          # or through CRCON, with a view-only token
+uv run lamacast record --crcon https://crcon.example:8010
 uv run lamacast convert recordings/ -o converted/
 uv run lamacast export-log match.lcast --utc-offset 3   # times in UTC+3
 ```

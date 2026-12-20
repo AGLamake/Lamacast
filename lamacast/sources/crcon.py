@@ -1,6 +1,6 @@
 """Live source through the CRCON API: the frames and events of RCON, with a view-only token.
 
-The admin keeps the RCON password; Lamacast gets a token that can only look (docs/research R3).
+The admin keeps the RCON password; Lamacast gets a token that can only look.
 """
 
 import asyncio
@@ -122,7 +122,7 @@ def _refused(status: int, endpoint: str) -> SourceError:
 
 
 class CrconSource:
-    """Polls players, game state and log through CRCON, at the pace R3 found it can bear.
+    """Polls players, game state and log through CRCON gently: its API shares the panel's threads.
 
     Players are read on every frame. The game state is read every five seconds, and its
     clocks are moved on in between; the log every three.

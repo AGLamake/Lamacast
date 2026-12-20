@@ -11,7 +11,8 @@ from lamacast import cli
 from lamacast.model import AnyEvent, Frame, GameMode, MatchEnd, Player, Position, Session, Side
 from lamacast.recording import RecordingReader
 from lamacast.service import LivePacing, ReplayPacing
-from lamacast.sources import RconSource, SourceEndedError
+from lamacast.sources import CrconSource, RconSource, SourceEndedError
+from tests.fake_crcon import FakeCrcon
 from tests.fake_rcon import FakeRconServer
 
 SECOND = 1000
@@ -279,3 +280,51 @@ def test_ctrl_c_tells_the_clients_the_stream_was_stopped(
         return last
 
     assert asyncio.run(go()) == {"type": "end", "reason": "stopped"}
+
+
+def test_record_through_crcon_writes_a_readable_file(fake_crcon: FakeCrcon, tmp_path: Path) -> None:
+    source = CrconSource(fake_crcon.url, fake_crcon.token)
+
+    async def go() -> None:
+        task = asyncio.create_task(cli.record(source, tmp_path / "m.lcast", 0.05))
+        await asyncio.sleep(0.5)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(go())
+    reader = RecordingReader(tmp_path / "m.lcast")
+    assert reader.complete
+    assert reader.header["map"] == "foy_warfare"
+    assert len(list(reader.frames())) > 3
+
+
+def test_crcon_is_asked_less_often_and_its_token_comes_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(cli.CRCON_TOKEN_VARIABLE, "view-only")
+    parser = cli.build_parser()
+    crcon = parser.parse_args(["record", "--crcon", "https://crcon.example:8010"])
+    rcon = parser.parse_args(["record", "--host", "203.0.113.5", "--port", "7779"])
+    assert cli.poll_interval(crcon) == 2.0
+    assert cli.poll_interval(rcon) == 1.0
+    assert isinstance(cli.live_source(crcon), CrconSource)
+    assert "view-only" not in repr(cli.live_source(crcon))
+
+
+def test_record_from_a_host_needs_its_port() -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["record", "--host", "203.0.113.5"])
+
+
+def test_a_rejected_crcon_token_is_reported_not_raised(
+    fake_crcon: FakeCrcon,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv(cli.CRCON_TOKEN_VARIABLE, "wrong-token")
+    assert cli.main(["record", "--crcon", fake_crcon.url, "-o", str(tmp_path)]) == 1
+    err = capsys.readouterr().err
+    assert "token" in err
+    assert "wrong-token" not in err
