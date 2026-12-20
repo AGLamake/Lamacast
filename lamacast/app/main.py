@@ -72,6 +72,7 @@ def run(args: argparse.Namespace, data: Path) -> None:
         page = core.start(opening(args, live_source(args, store)))
     except (ControlError, OSError) as error:
         raise StartError(f"Lamacast could not start: {error}") from None
+    log.info("serving %s", page)
     try:
         window.show(f"{page}?app#token={core.token}", core, data / "webview")
     finally:

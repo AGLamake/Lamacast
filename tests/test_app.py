@@ -368,3 +368,12 @@ def test_a_recording_ends_with_its_match_while_watching_goes_on(tmp_path: Path) 
     reader = RecordingReader(tmp_path / "m.lcast")
     assert reader.complete
     assert len(list(reader.frames())) == 2
+
+
+def test_the_release_version_is_the_package_version() -> None:
+    import tomllib
+
+    import lamacast
+
+    project = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text("utf-8"))
+    assert project["project"]["version"] == lamacast.__version__

@@ -57,6 +57,18 @@ uv run lamacast-app
 uv run lamacast-app --host 203.0.113.5 --port 7779   # password as for record
 ```
 
+Build the Windows app as a folder in `build/dist/Lamacast` and try it as a clean system would:
+
+```bash
+cd web && npm ci && npm run build && cd ..
+uv sync --group build
+uv run pyinstaller packaging/lamacast.spec --distpath build/dist --workpath build/work
+powershell -File packaging/smoke.ps1
+```
+
+A tag such as `v0.1.0` (the version in `pyproject.toml` and `lamacast/__init__.py`) makes the
+Release workflow build, test and publish `Lamacast-0.1.0-windows-x64.zip` on GitHub Releases.
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Third-party notices are in [NOTICE](NOTICE).
