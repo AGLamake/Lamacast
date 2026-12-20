@@ -25,8 +25,9 @@ the same files and expected streams as the Python reader, in `tests/fixtures/lca
 
 `src/map/` draws the tactical map on a Canvas 2D: picture, grid, capture points and player
 markers, with zoom, drag and a centre button. Camera and drawing live outside React; a frame is
-drawn only when something changed and the tab is visible. `npm run dev` also serves the map
-pictures of the prototype from `/maps/`; without a picture the map is drawn on a plain background.
+drawn only when something changed and the tab is visible. The map pictures are WebP in `public/maps/`,
+made from the PNG maps of the prototype by `scripts/gen_map_images.py`; without a picture the map is
+drawn on a plain background.
 
 ## Opening a recording
 

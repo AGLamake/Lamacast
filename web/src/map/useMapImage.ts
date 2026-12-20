@@ -3,7 +3,7 @@ import type { MapInfo } from '../catalog'
 
 /** Where the tactical picture of a map is served from. */
 export function mapImageUrl(map: MapInfo): string {
-  return `${import.meta.env.BASE_URL}maps/${map.short_name.toLowerCase()}.png`
+  return `${import.meta.env.BASE_URL}maps/${map.short_name.toLowerCase()}.webp`
 }
 
 /** The picture of a map once it has loaded; null while loading and when there is none. */

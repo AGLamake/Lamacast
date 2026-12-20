@@ -1,4 +1,4 @@
-"""Where the app keeps its data and finds the web UI and the map pictures."""
+"""Where the app keeps its data and finds the web UI (the map pictures are part of it)."""
 
 import os
 import sys
@@ -25,7 +25,3 @@ def bundled(name: str, source_tree: Path) -> Path | None:
 def ui_folder() -> Path | None:
     folder = bundled("ui", ROOT / "web" / "dist")
     return folder if folder and (folder / "index.html").is_file() else None
-
-
-def maps_folder() -> Path | None:
-    return bundled("maps", ROOT / "prototype" / "assets" / "tacmaps")

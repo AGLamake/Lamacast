@@ -11,7 +11,7 @@ from pathlib import Path
 
 from lamacast.app.control import Control, ControlError
 from lamacast.app.core import Core, Opening
-from lamacast.app.paths import data_dir, maps_folder, ui_folder
+from lamacast.app.paths import data_dir, ui_folder
 from lamacast.cli import CRCON_TOKEN_VARIABLE, PASSWORD_VARIABLE
 from lamacast.connections import Connection, ConnectionsError, ConnectionStore, system_keychain
 from lamacast.service.files import StaticFiles
@@ -100,8 +100,7 @@ def static_files() -> StaticFiles:
     ui = ui_folder()
     if ui is None:
         raise StartError("The web UI is not built: run `npm run build` in web/.")
-    maps = maps_folder()
-    return StaticFiles({"/": ui, "/maps/": maps} if maps else {"/": ui})
+    return StaticFiles({"/": ui})
 
 
 def live_source(

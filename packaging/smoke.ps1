@@ -27,8 +27,8 @@ try {
   if (-not $page) { throw "the app did not start: $(if (Test-Path $log) { Get-Content $log -Raw })" }
   $index = Invoke-WebRequest "$page" -UseBasicParsing
   if ($index.Content -notmatch "<div id=`"root`">") { throw "the page is not the UI" }
-  $map = Invoke-WebRequest "${page}maps/foy.png" -UseBasicParsing
-  if ($map.Headers["Content-Type"] -ne "image/png") { throw "the maps are missing" }
+  $map = Invoke-WebRequest "${page}maps/foy.webp" -UseBasicParsing
+  if ($map.Headers["Content-Type"] -ne "image/webp") { throw "the maps are missing" }
   for ($i = 0; $i -lt 60 -and $proc.MainWindowHandle -eq 0; $i++) { Start-Sleep -Milliseconds 500; $proc.Refresh() }
   if ($proc.MainWindowHandle -eq 0) { throw "no window" }
   "window: $($proc.MainWindowTitle)"

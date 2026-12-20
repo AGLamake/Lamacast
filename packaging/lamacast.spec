@@ -14,12 +14,11 @@ a = Analysis(
     pathex=[str(root)],
     datas=[
         (str(ui), "ui"),
-        (str(root / "prototype" / "assets" / "tacmaps"), "maps"),
         *collect_data_files("lamacast"),
         *collect_data_files("hllrcon"),
     ],
-    # The prototype's heavy libraries are installed beside the core but never used by it.
-    excludes=["pygame", "tkinter", "numpy", "PIL"],
+    # Installed beside the core for the prototype and for development, never used by the app.
+    excludes=["pygame", "tkinter", "numpy", "PIL", "mypy", "mypyc", "ast_serialize", "pytest", "_pytest"],
 )
 pyz = PYZ(a.pure)
 exe = EXE(
