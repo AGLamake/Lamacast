@@ -1,4 +1,4 @@
-"""The core of the app: the local server and the live session, run on a thread of their own.
+"""The core of the app: the local server and what the window controls, on a thread of their own.
 
 The window needs the main thread, so asyncio lives here, and closing the window comes in
 as `stop()` from that other thread.
@@ -9,61 +9,61 @@ import contextlib
 import logging
 import secrets
 import threading
-from contextlib import AbstractAsyncContextManager, AsyncExitStack
+from collections.abc import Awaitable, Callable
+from contextlib import AsyncExitStack
 from pathlib import Path
 
-from lamacast.cli import match_is_over
-from lamacast.recording import RecordingWriter
-from lamacast.service import (
-    BackgroundRecorder,
-    LivePacing,
-    ObservationSession,
-    StreamHub,
-    StreamServer,
-    Subscription,
-    Update,
-)
+from lamacast.app.control import Control
+from lamacast.connections import ConnectionStore
+from lamacast.service import StreamHub, StreamServer
 from lamacast.service.files import StaticFiles
 from lamacast.service.server import DEFAULT_PORT
-from lamacast.sources import Source
 
 log = logging.getLogger(__name__)
 START_TIMEOUT = 60.0  # connecting to a game server may take a while
 STOP_TIMEOUT = 30.0
 
+Opening = Callable[[Control], Awaitable[object]]
+
 
 class Core:
-    """Serves the UI and, given a source, streams it and records the match into `recording`.
+    """Serves the UI, its `/control` socket, the stream of the server watched and the recordings.
 
-    With a recording the session ends with the match, so that one file holds one match;
-    the server stays up, and the window shows that the stream is over.
+    Recordings go to `recordings`, and the window may open them from `/recordings/`.
     """
 
     def __init__(
         self,
         files: StaticFiles,
-        source: AbstractAsyncContextManager[Source] | None = None,
+        store: ConnectionStore,
+        recordings: Path,
         *,
-        interval: float = 1.0,
-        recording: Path | None = None,
         port: int = DEFAULT_PORT,
     ) -> None:
         self.token = secrets.token_urlsafe(24)
         self.page = ""
-        self.recording = False
         self._files = files
-        self._source = source
-        self._interval = interval
-        self._path = recording
+        self._store = store
+        self._recordings = recordings
         self._port = port
+        self._control: Control | None = None
         self._ready = threading.Event()
         self._error: BaseException | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._stopping: asyncio.Event | None = None
         self._thread = threading.Thread(target=self._run, name="lamacast-core")
+        self._opening: Opening | None = None
 
-    def start(self) -> str:
-        """Start the core and return the address of the UI; a failure to start is raised here."""
+    @property
+    def recording(self) -> bool:
+        return bool(self._control and self._control.recording)
+
+    def start(self, opening: Opening | None = None) -> str:
+        """Start the core, do `opening` (say, watch a server) and return the address of the UI.
+
+        A failure to start, or of `opening`, is raised here.
+        """
+        self._opening = opening
         self._thread.start()
         if not self._ready.wait(START_TIMEOUT):
             raise TimeoutError("the core did not start in time")
@@ -73,7 +73,7 @@ class Core:
         return self.page
 
     def stop(self) -> None:
-        """Stop the session, finish the recording and close the server; wait for all of it."""
+        """Finish the recording, let go of the server and close everything; wait for all of it."""
         if self._loop and self._stopping:
             with contextlib.suppress(RuntimeError):  # the loop has already finished
                 self._loop.call_soon_threadsafe(self._stopping.set)
@@ -95,65 +95,41 @@ class Core:
     async def _main(self) -> None:
         self._loop = asyncio.get_running_loop()
         self._stopping = asyncio.Event()
+        self._recordings.mkdir(parents=True, exist_ok=True)
         async with AsyncExitStack() as stack:
-            session = None
-            if self._source:
-                source = await stack.enter_async_context(self._source)
-                session = ObservationSession(
-                    source, recorder=self._recorder(), pacing=LivePacing(self._interval)
-                )
-            hub = StreamHub(session) if session else None
-            server = await self._listen(stack, hub)
-            self.page = server.page
-            self._ready.set()
-            if session and hub:
-                await self._observe(session, hub)
-            await self._stopping.wait()
+            server: StreamServer | None = None
 
-    def _recorder(self) -> BackgroundRecorder | None:
-        if self._path is None:
-            return None
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        return BackgroundRecorder(RecordingWriter(self._path))
+            def show(hub: StreamHub | None) -> None:
+                assert server is not None
+                server.hub = hub
 
-    async def _listen(self, stack: AsyncExitStack, hub: StreamHub | None) -> StreamServer:
+            control = Control(self._store, self._recordings, show)
+            server = await self._listen(stack, control)
+            self._control = control
+            try:
+                if self._opening:
+                    await self._opening(control)
+                self.page = server.page
+                self._ready.set()
+                await self._stopping.wait()
+            finally:
+                await control.close()
+
+    async def _listen(self, stack: AsyncExitStack, control: Control) -> StreamServer:
         """The usual port keeps the address, and with it the settings the UI saved; else any."""
         try:
-            return await stack.enter_async_context(self._server(hub, self._port))
+            return await stack.enter_async_context(self._server(control, self._port))
         except OSError as error:
             log.info("port %s is taken (%s), using another", self._port, error)
-            return await stack.enter_async_context(self._server(hub, 0))
+            return await stack.enter_async_context(self._server(control, 0))
 
-    def _server(self, hub: StreamHub | None, port: int) -> StreamServer:
-        return StreamServer(hub, "live", port=port, token=self.token, files=self._files)
-
-    async def _observe(self, session: ObservationSession, hub: StreamHub) -> None:
-        assert self._stopping is not None
-        updates = session.subscribe()
-        self.recording = self._path is not None
-        runner = asyncio.create_task(session.run())
-        relay = asyncio.create_task(hub.run())
-        watcher = asyncio.create_task(self._end_with_the_match(session, updates))
-        stopper = asyncio.create_task(self._stopping.wait())
-        try:
-            await asyncio.wait({runner, stopper}, return_when=asyncio.FIRST_COMPLETED)
-        finally:
-            session.stop()
-            await runner
-            await relay
-            watcher.cancel()
-            stopper.cancel()
-            self.recording = False
-            if self._path and self._path.exists():
-                log.info("recording saved to %s", self._path)
-
-    async def _end_with_the_match(
-        self, session: ObservationSession, updates: Subscription[Update]
-    ) -> None:
-        if self._path is None:
-            return
-        first = None
-        async for update in updates:
-            first = first or update.frame.session.map_name
-            if match_is_over(update, first):
-                session.stop()
+    def _server(self, control: Control, port: int) -> StreamServer:
+        return StreamServer(
+            None,
+            "live",
+            port=port,
+            token=self.token,
+            files=self._files,
+            private=StaticFiles({"/recordings/": self._recordings}),
+            sockets={"/control": control.serve},
+        )

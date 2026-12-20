@@ -7,15 +7,15 @@ import sys
 import webbrowser
 from collections.abc import Sequence
 from contextlib import AbstractAsyncContextManager
-from datetime import datetime
 from pathlib import Path
 
-from lamacast.app.core import Core
+from lamacast.app.control import Control, ControlError
+from lamacast.app.core import Core, Opening
 from lamacast.app.paths import data_dir, maps_folder, ui_folder
 from lamacast.cli import CRCON_TOKEN_VARIABLE, PASSWORD_VARIABLE
 from lamacast.connections import Connection, ConnectionsError, ConnectionStore, system_keychain
 from lamacast.service.files import StaticFiles
-from lamacast.sources import CrconSource, RconSource, Source, SourceError
+from lamacast.sources import CrconSource, RconSource, Source
 
 log = logging.getLogger("lamacast.app")
 
@@ -66,19 +66,33 @@ def run(args: argparse.Namespace, data: Path) -> None:
     if not window.has_webview2():
         webbrowser.open(window.WEBVIEW2_DOWNLOAD)
         raise StartError(window.text("no_webview2"))
-    source = live_source(args)
-    recording = None
-    if source and not args.no_record:
-        recording = data / "recordings" / f"match_{datetime.now():%Y%m%d_%H%M%S}.lcast"
-    core = Core(static_files(), source, interval=2.0 if args.crcon else 1.0, recording=recording)
+    store = ConnectionStore(data / "connections.json", keychain=system_keychain())
+    core = Core(static_files(), store, data / "recordings")
     try:
-        page = core.start()
-    except (SourceError, OSError) as error:
+        page = core.start(opening(args, live_source(args, store)))
+    except (ControlError, OSError) as error:
         raise StartError(f"Lamacast could not start: {error}") from None
     try:
-        window.show(f"{page}{'?live' if source else ''}#token={core.token}", core, data / "webview")
+        window.show(f"{page}?app#token={core.token}", core, data / "webview")
     finally:
         core.stop()
+
+
+def opening(
+    args: argparse.Namespace, source: AbstractAsyncContextManager[Source] | None
+) -> Opening | None:
+    """Watch, and unless told otherwise record, the server named on the command line."""
+    if source is None:
+        return None
+    name = args.connection or args.crcon or f"{args.host}:{args.port}"
+    interval = 2.0 if isinstance(source, CrconSource) else 1.0
+
+    async def watch(control: Control) -> None:
+        await control.watch(name, source, interval)
+        if not args.no_record:
+            await control.record()
+
+    return watch
 
 
 def static_files() -> StaticFiles:
@@ -89,10 +103,12 @@ def static_files() -> StaticFiles:
     return StaticFiles({"/": ui, "/maps/": maps} if maps else {"/": ui})
 
 
-def live_source(args: argparse.Namespace) -> AbstractAsyncContextManager[Source] | None:
+def live_source(
+    args: argparse.Namespace, store: ConnectionStore
+) -> AbstractAsyncContextManager[Source] | None:
     """The server to watch, if one was named; secrets come from the store or the environment."""
     if args.connection:
-        return saved_connection(args.connection).source()
+        return saved_connection(store, args.connection).source()
     if args.crcon:
         return CrconSource(args.crcon, secret(CRCON_TOKEN_VARIABLE))
     if args.host:
@@ -102,9 +118,9 @@ def live_source(args: argparse.Namespace) -> AbstractAsyncContextManager[Source]
     return None
 
 
-def saved_connection(name: str) -> Connection:
+def saved_connection(store: ConnectionStore, name: str) -> Connection:
     try:
-        connections = ConnectionStore(keychain=system_keychain()).load()
+        connections = store.load()
     except ConnectionsError as error:
         raise StartError(f"Saved connections cannot be read: {error}") from None
     for connection in connections:

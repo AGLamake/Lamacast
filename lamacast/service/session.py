@@ -75,6 +75,12 @@ class ObservationSession:
         self._subscriptions.append(subscription)
         return subscription
 
+    def unsubscribe(self, subscription: Subscription[Update]) -> None:
+        """Stop delivering to the subscription and end it."""
+        if subscription in self._subscriptions:
+            self._subscriptions.remove(subscription)
+            subscription.deliver(None)
+
     def stop(self) -> None:
         """Finish the step in progress, write the recording to its end and stop `run`."""
         self._stopping.set()

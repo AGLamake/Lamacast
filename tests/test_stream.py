@@ -261,7 +261,7 @@ def test_a_client_that_fell_behind_starts_over_from_a_snapshot_without_losing_ev
         server = StreamServer(stream.hub, "live")
         connection = SlowConnection()
         stream.start()
-        feeder = asyncio.create_task(server._feed(connection))  # type: ignore[arg-type]
+        feeder = asyncio.create_task(server._feed(connection, stream.hub))  # type: ignore[arg-type]
         await until(lambda: len(connection.sent) == 1)
         stream.source.put(1, kill(1000))
         await until(lambda: len(connection.sent) == 2)

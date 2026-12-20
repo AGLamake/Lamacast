@@ -8,7 +8,7 @@ import contextlib
 import hmac
 import ipaddress
 import logging
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from http import HTTPStatus
 from types import TracebackType
 from typing import Self
@@ -20,10 +20,11 @@ from websockets.exceptions import ConnectionClosed, ConnectionClosedError
 from websockets.http11 import Request, Response
 
 from lamacast.service import protocol
-from lamacast.service.files import StaticFiles
+from lamacast.service.files import File, StaticFiles
 from lamacast.service.hub import StreamHub
 
 log = logging.getLogger(__name__)
+Handler = Callable[[ServerConnection], Awaitable[None]]
 PATH = "/stream"
 DEFAULT_PORT = 7790
 CLOSE_GRACE = 2.0  # seconds clients get to receive the end of the stream
@@ -47,6 +48,8 @@ class StreamServer:
     must bring it as `?token=`.
 
     Without a hub there is no stream, only `files`; those are not secret and need no token.
+    `private` files and the other `sockets` are guarded like the stream. The hub may be
+    swapped while serving: clients that join later get the new one.
     """
 
     def __init__(
@@ -59,14 +62,18 @@ class StreamServer:
         token: str | None = None,
         origins: Iterable[str] = (),
         files: StaticFiles | None = None,
+        private: StaticFiles | None = None,
+        sockets: Mapping[str, Handler] | None = None,
     ) -> None:
-        self._hub = hub
+        self.hub = hub
         self._source = source
         self._host = host
         self._port = port
         self._token = token
         self._origins = {origin.rstrip("/") for origin in origins}
         self._files = files
+        self._private = private
+        self._sockets = dict(sockets or {})
         self._own_hosts: set[str] = set()
         self._server: Server | None = None
         self._handlers: set[asyncio.Task[None]] = set()
@@ -112,7 +119,7 @@ class StreamServer:
 
     async def close(self) -> None:
         """Let clients read the end of the stream if it has ended, then close every connection."""
-        if self._handlers and self._hub and self._hub.ended:
+        if self._handlers and self.hub and self.hub.ended:
             await asyncio.wait(self._handlers, timeout=CLOSE_GRACE)
         if self._server:
             self._server.close()
@@ -122,17 +129,19 @@ class StreamServer:
         url = urlsplit(request.path)
         if is_loopback(self._host) and request.headers.get("Host") not in self._own_hosts:
             return connection.respond(HTTPStatus.FORBIDDEN, "Unknown host\n")
-        if url.path != PATH or self._hub is None:
-            return self._file(connection, unquote(url.path))
+        path = unquote(url.path)
+        guarded = (path == PATH and self.hub is not None) or path in self._sockets
+        private = self._private.get(path) if self._private and not guarded else None
+        if not guarded and private is None:
+            return self._file(connection, self._files.get(path) if self._files else None)
         origin = request.headers.get("Origin")
         if origin is not None and not self._origin_allowed(origin):
             return connection.respond(HTTPStatus.FORBIDDEN, "Origin not allowed\n")
         if self._token and not self._token_matches(parse_qs(url.query).get("token", [""])[0]):
             return connection.respond(HTTPStatus.UNAUTHORIZED, "Token required\n")
-        return None
+        return self._file(connection, private) if private else None
 
-    def _file(self, connection: ServerConnection, path: str) -> Response:
-        file = self._files.get(path) if self._files else None
+    def _file(self, connection: ServerConnection, file: File | None) -> Response:
         if file is None:
             return connection.respond(HTTPStatus.NOT_FOUND, "Not found\n")
         headers = Headers(
@@ -157,7 +166,17 @@ class StreamServer:
         task = asyncio.current_task()
         assert task is not None
         self._handlers.add(task)
-        feeder = asyncio.create_task(self._feed(connection))
+        assert connection.request is not None
+        handler = self._sockets.get(unquote(urlsplit(connection.request.path).path))
+        if handler:
+            try:
+                with contextlib.suppress(ConnectionClosed):
+                    await handler(connection)
+            finally:
+                self._handlers.discard(task)
+            return
+        assert self.hub is not None
+        feeder = asyncio.create_task(self._feed(connection, self.hub))
         try:
             # The stream takes no messages, but reading is how a client leaving is noticed.
             with contextlib.suppress(ConnectionClosedError):  # it may leave without a goodbye
@@ -169,20 +188,18 @@ class StreamServer:
                 await feeder
             self._handlers.discard(task)
 
-    async def _feed(self, connection: ServerConnection) -> None:
-        assert self._hub is not None
+    async def _feed(self, connection: ServerConnection, hub: StreamHub) -> None:
         try:
             await connection.send(protocol.hello(self._source))
-            while not await self._send_from_snapshot(connection):
+            while not await self._send_from_snapshot(connection, hub):
                 log.info("client fell behind, sending a snapshot")
-            await connection.send(protocol.end(self._hub.reason))
+            await connection.send(protocol.end(hub.reason))
         finally:
             await connection.close()
 
-    async def _send_from_snapshot(self, connection: ServerConnection) -> bool:
+    async def _send_from_snapshot(self, connection: ServerConnection, hub: StreamHub) -> bool:
         """Send the state and then the updates; False if the client fell behind and lost some."""
-        assert self._hub is not None
-        state, updates = self._hub.join()
+        state, updates = hub.join()
         try:
             if state:
                 await connection.send(state)
@@ -192,4 +209,4 @@ class StreamServer:
                 await connection.send(message)
             return True
         finally:
-            self._hub.leave(updates)
+            hub.leave(updates)
