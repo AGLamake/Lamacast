@@ -15,32 +15,32 @@ log = logging.getLogger(__name__)
 QUEUE_SIZE = 1000
 
 
-class Subscription:
-    """A stream of updates to iterate with `async for`; it ends when the session ends.
+class Subscription[T]:
+    """A stream of items to iterate with `async for`; it ends when the publisher ends it.
 
-    A subscriber that falls more than `maxsize` behind loses its oldest updates, counted in
+    A subscriber that falls more than `maxsize` behind loses its oldest items, counted in
     `dropped`, so one slow client cannot hold the others up.
     """
 
     def __init__(self, maxsize: int = QUEUE_SIZE) -> None:
-        self._queue: asyncio.Queue[Update | None] = asyncio.Queue(maxsize)
+        self._queue: asyncio.Queue[T | None] = asyncio.Queue(maxsize)
         self.dropped = 0
 
-    def __aiter__(self) -> "Subscription":
+    def __aiter__(self) -> "Subscription[T]":
         return self
 
-    async def __anext__(self) -> Update:
-        update = await self._queue.get()
-        if update is None:
+    async def __anext__(self) -> T:
+        item = await self._queue.get()
+        if item is None:
             self._queue.put_nowait(None)  # whoever asks again also hears the end
             raise StopAsyncIteration
-        return update
+        return item
 
-    def deliver(self, update: Update | None) -> None:
+    def deliver(self, item: T | None) -> None:
         if self._queue.full():
             self._queue.get_nowait()
             self.dropped += 1
-        self._queue.put_nowait(update)
+        self._queue.put_nowait(item)
 
 
 class ObservationSession:
@@ -65,12 +65,13 @@ class ObservationSession:
         self._pacing = pacing or LivePacing()
         self._retry_delay = retry_delay
         self._max_failures = max_failures
-        self._subscriptions: list[Subscription] = []
+        self._subscriptions: list[Subscription[Update]] = []
         self._stopping = asyncio.Event()
+        self.reason: str | None = None
 
-    def subscribe(self, maxsize: int = QUEUE_SIZE) -> Subscription:
+    def subscribe(self, maxsize: int = QUEUE_SIZE) -> Subscription[Update]:
         """Updates from now on; subscribe before `run` to get all of them."""
-        subscription = Subscription(maxsize)
+        subscription = Subscription[Update](maxsize)
         self._subscriptions.append(subscription)
         return subscription
 
@@ -136,6 +137,7 @@ class ObservationSession:
         return self._stopping.is_set()
 
     async def _finish(self, reason: str) -> None:
+        self.reason = reason
         if self._recorder:
             await self._recorder.close(reason)
         for subscription in self._subscriptions:
