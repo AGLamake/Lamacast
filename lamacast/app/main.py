@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from contextlib import AbstractAsyncContextManager
 from pathlib import Path
 
+from lamacast.app import updates
 from lamacast.app.control import Control, ControlError
 from lamacast.app.core import Core, Opening
 from lamacast.app.paths import data_dir, ui_folder
@@ -40,6 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    updates.handle_setup()  # before the arguments: the installer passes its own
     args = build_parser().parse_args(argv)
     data = data_dir()
     data.mkdir(parents=True, exist_ok=True)
@@ -73,10 +75,13 @@ def run(args: argparse.Namespace, data: Path) -> None:
     except (ControlError, OSError) as error:
         raise StartError(f"Lamacast could not start: {error}") from None
     log.info("serving %s", page)
+    updater = updates.Updater()
+    updater.start()
     try:
         window.show(f"{page}?app#token={core.token}", core, data / "webview")
     finally:
         core.stop()
+        updater.apply_on_exit()
 
 
 def opening(

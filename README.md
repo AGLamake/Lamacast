@@ -64,10 +64,14 @@ cd web && npm ci && npm run build && cd ..
 uv sync --group build
 uv run pyinstaller packaging/lamacast.spec --distpath build/dist --workpath build/work
 powershell -File packaging/smoke.ps1
+powershell -File packaging/pack.ps1 -Version 0.1.0   # Velopack: needs the .NET SDK and `dotnet tool install -g vpk`
 ```
 
 A tag such as `v0.1.0` (the version in `pyproject.toml` and `lamacast/__init__.py`) makes the
-Release workflow build, test and publish `Lamacast-0.1.0-windows-x64.zip` on GitHub Releases.
+Release workflow build, test and publish the release: `LamacastApp-win-Setup.exe` installs into
+the user's profile without admin rights (and WebView2 if it is missing), a portable zip runs from
+any folder. The installed app downloads newer releases in the background and puts them in place
+when its window is closed; `LAMACAST_UPDATES` points it at a folder of releases to try one first.
 
 ## License
 
