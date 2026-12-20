@@ -36,6 +36,14 @@ uv run lamacast convert recordings/ -o converted/
 uv run lamacast export-log match.lcast --utc-offset 3   # times in UTC+3
 ```
 
+Stream a server or a recording over WebSocket to the viewer and other clients; it listens on
+this computer only, see [docs/protocol.md](docs/protocol.md):
+
+```bash
+uv run lamacast serve --host 203.0.113.5 --port 7779
+uv run lamacast serve --replay match.lcast
+```
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Third-party notices are in [NOTICE](NOTICE).
