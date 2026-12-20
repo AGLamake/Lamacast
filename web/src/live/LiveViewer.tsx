@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { findLayer, findMap } from '../catalog'
 import { LayerToggles } from '../file/LayerToggles'
@@ -20,6 +20,8 @@ interface Props {
   url: URL
   onClose: () => void
   open?: OpenSocket
+  /** More buttons for the toolbar, such as recording in the app. */
+  actions?: ReactNode
 }
 
 function StatusLine({ state, onRetry }: { state: StreamState; onRetry: () => void }) {
@@ -49,7 +51,7 @@ function StatusLine({ state, onRetry }: { state: StreamState; onRetry: () => voi
 }
 
 /** A match streamed by Lamacast, live or replayed, shown the way a recording is. */
-export function LiveViewer({ url, onClose, open }: Props) {
+export function LiveViewer({ url, onClose, open, actions }: Props) {
   const { t } = useTranslation()
   const { state, retry } = useStream(url, open)
   const now = useNow(state.status === 'streaming')
@@ -82,11 +84,13 @@ export function LiveViewer({ url, onClose, open }: Props) {
             {latest.session.server} · {map?.pretty_name ?? latest.session.map}
           </span>
         )}
+        <span className="ml-auto" />
+        {actions}
         <button
           type="button"
           aria-pressed={board}
           onClick={() => setBoard((value) => !value)}
-          className="ml-auto rounded border border-line px-3 py-1 hover:border-accent"
+          className="rounded border border-line px-3 py-1 hover:border-accent"
         >
           {board ? t('board.hide') : t('board.show')}
         </button>

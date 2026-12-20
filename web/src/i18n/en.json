@@ -106,5 +106,41 @@
     "retry": "Reconnect",
     "version": "This stream is from a newer Lamacast: please update.",
     "close": "Disconnect"
+  },
+  "servers": {
+    "title": "Servers",
+    "add": "Add a server",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteQuestion": "Delete the server {{name}}?",
+    "connect": "Connect",
+    "connecting": "Connecting to {{name}}…",
+    "none": "No saved servers yet.",
+    "name": "Name",
+    "kind": "Connection",
+    "rcon": "RCON",
+    "crcon": "CRCON",
+    "address": "Address",
+    "password": "RCON password",
+    "token": "CRCON token",
+    "keepSecret": "leave blank to keep the saved one",
+    "crconHint": "A CRCON user that can only view is enough; the RCON password stays with the admin.",
+    "save": "Save",
+    "cancel": "Cancel"
+  },
+  "recordings": {
+    "title": "Recordings",
+    "none": "No recordings yet.",
+    "open": "Open",
+    "openNamed": "Open {{name}}",
+    "mb": "MB"
+  },
+  "record": {
+    "start": "Record",
+    "stop": "Stop recording",
+    "on": "Recording"
+  },
+  "core": {
+    "lost": "The Lamacast core is not answering: restart the app."
   }
 }

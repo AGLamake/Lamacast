@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AppShell } from './app/AppShell'
+import { appLink } from './app/control'
 import { LanguageSwitch } from './components/LanguageSwitch'
 import { DemoMap } from './demo/DemoMap'
 import { OpenRecording } from './file/OpenRecording'
@@ -9,11 +11,23 @@ import { useRecording } from './file/useRecording'
 import { LiveViewer } from './live/LiveViewer'
 import { streamUrl } from './live/stream'
 
-/** The stream the page was opened for; the token is then dropped from the address bar. */
+/** The token is read once and then dropped from the address bar. */
+function dropToken() {
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search)
+}
+
+/** The stream the page was opened for. */
 function takeStreamUrl(): URL | null {
   const url = streamUrl(location)
-  if (url && location.hash) history.replaceState(null, '', location.pathname + location.search)
+  if (url) dropToken()
   return url
+}
+
+/** The desktop app, if the page was opened by it. */
+function takeAppLink() {
+  const link = appLink(location)
+  if (link) dropToken()
+  return link
 }
 
 export function App() {
@@ -21,6 +35,7 @@ export function App() {
   const { loaded, openFile, openUrl, close, fail } = useRecording()
   const demo = new URLSearchParams(location.search).has('demo')
   const [stream, setStream] = useState(takeStreamUrl)
+  const [app] = useState(takeAppLink)
 
   useEffect(() => {
     document.documentElement.lang = i18n.language
@@ -44,6 +59,8 @@ export function App() {
       <div className="min-h-0 flex-1">
         {demo ? (
           <DemoMap />
+        ) : app ? (
+          <AppShell link={app} />
         ) : stream ? (
           <LiveViewer url={stream} onClose={() => setStream(null)} />
         ) : loaded.status === 'ready' ? (

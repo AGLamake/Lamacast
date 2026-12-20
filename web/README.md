@@ -51,6 +51,13 @@ A token goes into the fragment, `#token=...`: it never reaches a server log, and
 it from the address bar once read. The map runs one update behind the latest, so players glide
 between updates.
 
+## In the desktop app
+
+The app window opens the page with `?app#token=...`. The page then shows the saved servers and
+the recordings of the app and talks to the core over the WebSocket `/control` (requests and their
+replies, and a status on every change); the server watched comes through `/stream`, and recordings
+are opened from `/recordings/`. Passwords are sent to the core when saved and never come back.
+
 ## Publishing
 
 The workflow `.github/workflows/pages.yml` builds the page on every push to `main` and
