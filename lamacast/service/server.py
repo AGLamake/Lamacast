@@ -1,4 +1,7 @@
-"""The stream over WebSocket at `/stream`, for the app window, the web UI and other clients."""
+"""The stream over WebSocket at `/stream`, for the app window, the web UI and other clients.
+
+The app window also loads the web UI itself from here.
+"""
 
 import asyncio
 import contextlib
@@ -9,13 +12,15 @@ from collections.abc import Iterable
 from http import HTTPStatus
 from types import TracebackType
 from typing import Self
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from websockets.asyncio.server import Server, ServerConnection, serve
+from websockets.datastructures import Headers
 from websockets.exceptions import ConnectionClosed, ConnectionClosedError
 from websockets.http11 import Request, Response
 
 from lamacast.service import protocol
+from lamacast.service.files import StaticFiles
 from lamacast.service.hub import StreamHub
 
 log = logging.getLogger(__name__)
@@ -40,17 +45,20 @@ class StreamServer:
     So on a loopback address the Host header must name it (against DNS rebinding), browsers
     are let in only from `origins` and the server itself, and with a `token` every client
     must bring it as `?token=`.
+
+    Without a hub there is no stream, only `files`; those are not secret and need no token.
     """
 
     def __init__(
         self,
-        hub: StreamHub,
+        hub: StreamHub | None,
         source: str,
         *,
         host: str = "127.0.0.1",
         port: int = DEFAULT_PORT,
         token: str | None = None,
         origins: Iterable[str] = (),
+        files: StaticFiles | None = None,
     ) -> None:
         self._hub = hub
         self._source = source
@@ -58,6 +66,7 @@ class StreamServer:
         self._port = port
         self._token = token
         self._origins = {origin.rstrip("/") for origin in origins}
+        self._files = files
         self._own_hosts: set[str] = set()
         self._server: Server | None = None
         self._handlers: set[asyncio.Task[None]] = set()
@@ -67,6 +76,12 @@ class StreamServer:
         """The port listened on; the one the system chose when asked for port 0."""
         assert self._server is not None
         return int(self._server.sockets[0].getsockname()[1])
+
+    @property
+    def page(self) -> str:
+        """The address of the web UI, if `files` serve it."""
+        host = f"[{self._host}]" if ":" in self._host else self._host
+        return f"http://{host}:{self.port}/"
 
     @property
     def url(self) -> str:
@@ -97,7 +112,7 @@ class StreamServer:
 
     async def close(self) -> None:
         """Let clients read the end of the stream if it has ended, then close every connection."""
-        if self._handlers and self._hub.ended:
+        if self._handlers and self._hub and self._hub.ended:
             await asyncio.wait(self._handlers, timeout=CLOSE_GRACE)
         if self._server:
             self._server.close()
@@ -105,16 +120,30 @@ class StreamServer:
 
     def _check(self, connection: ServerConnection, request: Request) -> Response | None:
         url = urlsplit(request.path)
-        if url.path != PATH:
-            return connection.respond(HTTPStatus.NOT_FOUND, "Not found\n")
         if is_loopback(self._host) and request.headers.get("Host") not in self._own_hosts:
             return connection.respond(HTTPStatus.FORBIDDEN, "Unknown host\n")
+        if url.path != PATH or self._hub is None:
+            return self._file(connection, unquote(url.path))
         origin = request.headers.get("Origin")
         if origin is not None and not self._origin_allowed(origin):
             return connection.respond(HTTPStatus.FORBIDDEN, "Origin not allowed\n")
         if self._token and not self._token_matches(parse_qs(url.query).get("token", [""])[0]):
             return connection.respond(HTTPStatus.UNAUTHORIZED, "Token required\n")
         return None
+
+    def _file(self, connection: ServerConnection, path: str) -> Response:
+        file = self._files.get(path) if self._files else None
+        if file is None:
+            return connection.respond(HTTPStatus.NOT_FOUND, "Not found\n")
+        headers = Headers(
+            {
+                "Content-Type": file.content_type,
+                "Content-Length": str(len(file.body)),
+                "Cache-Control": file.cache,
+                "X-Content-Type-Options": "nosniff",
+            }
+        )
+        return Response(HTTPStatus.OK, "OK", headers, file.body)
 
     def _origin_allowed(self, origin: str) -> bool:
         own = {f"http://{host}" for host in self._own_hosts}
@@ -141,6 +170,7 @@ class StreamServer:
             self._handlers.discard(task)
 
     async def _feed(self, connection: ServerConnection) -> None:
+        assert self._hub is not None
         try:
             await connection.send(protocol.hello(self._source))
             while not await self._send_from_snapshot(connection):
@@ -151,6 +181,7 @@ class StreamServer:
 
     async def _send_from_snapshot(self, connection: ServerConnection) -> bool:
         """Send the state and then the updates; False if the client fell behind and lost some."""
+        assert self._hub is not None
         state, updates = self._hub.join()
         try:
             if state:
