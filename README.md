@@ -9,7 +9,7 @@ server receives read-only RCON commands and nothing else.
 ## What is here
 
 - `lamacast/` — Python core: data model, game catalog, RCON source, match analysis and the
-  `.lcast` recording format.
+  `.lcast` recording format, Discord bot.
 - `tools/` — standalone helpers, such as the RCON data collector.
 - `web/` — web interface (React, TypeScript, Tailwind), see its [README](web/README.md).
 - `prototype/` — the pygame prototype, see its [README](prototype/README.md).
@@ -45,6 +45,24 @@ this computer only, see [docs/protocol.md](docs/protocol.md):
 uv run lamacast serve --host 203.0.113.5 --port 7779
 uv run lamacast serve --replay match.lcast
 ```
+
+Run a Discord bot that records matches for a community. Someone with the Manage Server
+permission types `/record` and fills in the server's address, RCON port and password in a form
+only they see; the bot posts the `.lcast` file in the same channel when the match is over.
+Create an application in the [Discord developer portal](https://discord.com/developers/applications)
+and invite it with the scopes `bot` and `applications.commands` and the permissions View Channels,
+Send Messages, Send Messages in Threads and Attach Files:
+
+```bash
+uv sync --extra bot
+export LAMACAST_DISCORD_TOKEN=...        # or you will be asked
+uv run lamacast bot -o recordings/ --link-base https://files.example/recordings
+```
+
+Recordings hold player IDs and the whole chat, so choose the channel with that in mind. A file
+too large for Discord is posted as a link, if `--link-base` says where the folder is published
+(any web server will do); otherwise it stays in the folder. Servers in the bot's own network are
+refused without `--allow-local`.
 
 The desktop app shows the viewer in a window (on Windows it needs Microsoft Edge WebView2).
 Build the UI once, then start `lamacast-app` from `.venv/Scripts` with a double click, or watch

@@ -19,7 +19,6 @@ from urllib.parse import urlsplit
 
 from websockets.asyncio.server import ServerConnection
 
-from lamacast.cli import match_is_over
 from lamacast.connections import Connection, ConnectionsError, ConnectionStore, Kind
 from lamacast.recording import RecordingWriter
 from lamacast.service import (
@@ -28,6 +27,7 @@ from lamacast.service import (
     ObservationSession,
     StreamHub,
 )
+from lamacast.service.match import match_is_over
 from lamacast.sources import Source, SourceError
 
 log = logging.getLogger(__name__)

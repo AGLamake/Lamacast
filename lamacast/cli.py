@@ -1,9 +1,10 @@
-"""The `lamacast` command: record or stream a match, convert and export recordings."""
+"""The `lamacast` command: record or stream a match, run the bot, convert and export recordings."""
 
 import argparse
 import asyncio
 import contextlib
 import getpass
+import logging
 import os
 import secrets
 import sys
@@ -12,20 +13,18 @@ from contextlib import AbstractAsyncContextManager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from lamacast.model import MatchEnd
-from lamacast.recording import RecordingError, RecordingReader, RecordingWriter
+from lamacast.recording import RecordingError, RecordingReader
 from lamacast.recording.convert import convert_all, expand
 from lamacast.recording.textlog import render_log, timezone_of
 from lamacast.service import (
-    BackgroundRecorder,
     LivePacing,
     ObservationSession,
     Pacing,
     ReplayPacing,
     StreamHub,
     StreamServer,
-    Update,
 )
+from lamacast.service.match import record_match
 from lamacast.service.server import DEFAULT_PORT, is_loopback
 from lamacast.sources import CrconSource, RconSource, RecordingSource, Source, SourceError
 
@@ -36,6 +35,7 @@ SECRETS_HELP = (
     f"{CRCON_TOKEN_VARIABLE}; either is asked for if not set."
 )
 TOKEN_VARIABLE = "LAMACAST_STREAM_TOKEN"
+DISCORD_TOKEN_VARIABLE = "LAMACAST_DISCORD_TOKEN"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -86,6 +86,23 @@ def build_parser() -> argparse.ArgumentParser:
         "without it, a token is made up and printed."
     )
 
+    bot = commands.add_parser("bot", help="run the Discord bot that records matches on request")
+    bot.add_argument(
+        "-o", "--out", type=Path, default=Path("recordings"), help="folder for the recordings"
+    )
+    bot.add_argument(
+        "--link-base",
+        metavar="URL",
+        help="where that folder is published; files too large for Discord are posted as links",
+    )
+    bot.add_argument(
+        "--max-recordings", type=int, default=5, help="matches recorded at once (default: 5)"
+    )
+    bot.add_argument(
+        "--allow-local", action="store_true", help="also record servers in the bot's own network"
+    )
+    bot.epilog = f"The bot token is read from {DISCORD_TOKEN_VARIABLE}, or asked for if not set."
+
     convert = commands.add_parser("convert", help="convert prototype .jsonl recordings to .lcast")
     convert.add_argument("paths", nargs="+", type=Path, help="files, or folders with .jsonl files")
     convert.add_argument(
@@ -112,6 +129,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--host needs --port")
     if args.command == "serve":
         return run_serve(args)
+    if args.command == "bot":
+        return run_bot(args)
     if args.command == "convert":
         return 1 if convert_all(expand(args.paths), args.out) else 0
     if args.command == "export-log":
@@ -157,25 +176,32 @@ async def record(
     """Record until the match ends or the task is cancelled; the file is always finished."""
     async with connection as source:
         path.parent.mkdir(parents=True, exist_ok=True)
-        session = ObservationSession(
-            source,
-            recorder=BackgroundRecorder(RecordingWriter(path)),
-            pacing=LivePacing(interval),
-        )
-        updates = session.subscribe()
-        runner = asyncio.create_task(session.run())
         print(f"recording to {path}, Ctrl+C to stop")
-        try:
-            first = None
-            async for update in updates:
-                first = first or update.frame.session.map_name
-                if match_is_over(update, first):
-                    session.stop()
-            await runner
-        finally:
-            session.stop()
-            with contextlib.suppress(asyncio.CancelledError):
-                await runner
+        await record_match(source, path, interval)
+
+
+def run_bot(args: argparse.Namespace) -> int:
+    try:
+        import discord
+
+        from lamacast.bot import client
+        from lamacast.bot.jobs import Jobs
+    except ImportError:
+        print('error: the bot needs discord.py: pip install "lamacast[bot]"', file=sys.stderr)
+        return 1
+    token = os.environ.get(DISCORD_TOKEN_VARIABLE) or getpass.getpass("Discord bot token: ")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
+    jobs = Jobs(args.out, limit=args.max_recordings, allow_local=args.allow_local)
+    try:
+        asyncio.run(client.run_bot(client.Bot(jobs, link_base=args.link_base), token))
+    except (KeyboardInterrupt, asyncio.CancelledError):
+        pass  # the recordings were finished and posted while stopping
+    except discord.LoginFailure:
+        print("error: Discord rejected the bot token", file=sys.stderr)
+        return 1
+    return 0
 
 
 def run_serve(args: argparse.Namespace) -> int:
@@ -260,13 +286,6 @@ async def serve(
                     await runner
                 finally:
                     await relay
-
-
-def match_is_over(update: Update, map_name: str) -> bool:
-    """The log says the match ended, or the server has already moved to another map."""
-    return update.frame.session.map_name != map_name or any(
-        isinstance(event, MatchEnd) for event in update.events
-    )
 
 
 def report(path: Path) -> None:

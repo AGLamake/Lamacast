@@ -18,6 +18,11 @@ app = [
     "velopack>=1.2",
 ]
 
+# The Discord bot, `lamacast bot`.
+bot = [
+    "discord.py>=2.6,<3",
+]
+
 [project.scripts]
 lamacast = "lamacast.cli:main"
 
@@ -29,7 +34,7 @@ build = [
     "pyinstaller>=6.10",
 ]
 dev = [
-    "lamacast[app]",
+    "lamacast[app,bot]",
     "pytest>=8",
     "ruff>=0.8",
     "mypy>=1.13",
