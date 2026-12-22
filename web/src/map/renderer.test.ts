@@ -140,7 +140,17 @@ describe('drawMap', () => {
     it('shows nothing extra when the selected player is not in the frame', () => {
       const ctx = new RecordingCtx()
       drawMap(ctx, viewport, near, scene({ markers, icons, selected: 'gone' }))
-      expect(ctx.texts).not.toContain('Anna')
+      expect(ctx.arcs).toHaveLength(1)
+      expect(ctx.texts).not.toContain('Medic · BAKER')
+    })
+
+    it('writes the names over the markers when zoomed in', () => {
+      const close = new RecordingCtx()
+      drawMap(close, viewport, near, scene({ markers }))
+      expect(close.texts).toContain('Anna')
+      const wide = new RecordingCtx()
+      drawMap(wide, viewport, far, scene({ markers }))
+      expect(wide.texts).toEqual([])
     })
   })
 

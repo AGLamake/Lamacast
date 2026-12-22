@@ -69,6 +69,17 @@
     "morale": "morale",
     "left": "Time left"
   },
+  "player": {
+    "search": "Find a player",
+    "notFound": "No such player",
+    "card": "Selected player",
+    "level": "Level {{level}}",
+    "kills": "Kills",
+    "deaths": "Deaths",
+    "follow": "Follow",
+    "offMap": "Not on the map now",
+    "close": "Deselect"
+  },
   "board": {
     "title": "Scoreboard",
     "show": "Scoreboard",

@@ -1,15 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { findLayer, findMap } from '../catalog'
-import { LayerToggles } from '../file/LayerToggles'
+import { MatchMap } from '../file/MatchMap'
 import { sceneBetween } from '../file/view'
-import { MapView } from '../map/MapView'
 import { ALL_VISIBLE, type Visible } from '../map/scene'
 import { useIcons } from '../map/useIcons'
 import { useMapImage } from '../map/useMapImage'
 import { ChatPanel } from '../panels/ChatPanel'
 import { KillFeed } from '../panels/KillFeed'
-import { MatchBar } from '../panels/MatchBar'
 import { Scoreboard } from '../panels/Scoreboard'
 import { chatOf, killsOf, lastBefore } from '../panels/feed'
 import { shownTime, type StreamState } from './stream'
@@ -105,11 +103,7 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
       </div>
       {board && <Scoreboard players={latest?.players ?? []} />}
       <div className={board ? 'hidden' : 'flex min-h-0 flex-1 gap-3'}>
-        <div className="relative min-w-0 flex-1">
-          <MapView scene={scene} onSelect={setSelected} />
-          <LayerToggles visible={visible} onChange={setVisible} />
-          {latest && <MatchBar session={latest.session} />}
-        </div>
+        <MatchMap scene={scene} frame={latest} onSelect={setSelected} onVisible={setVisible} />
         <aside className="grid w-80 shrink-0 grid-rows-2 gap-3 overflow-hidden">
           <KillFeed lines={lastBefore(kills, time, FEED_LINES)} />
           <ChatPanel lines={lastBefore(chat, time, FEED_LINES)} />

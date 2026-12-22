@@ -228,6 +228,28 @@ describe('live mode', () => {
     expect(screen.getByRole('region', { name: 'Allies' })).toBeInTheDocument()
   })
 
+  it('finds a player by name and shows their card', async () => {
+    renderApp('/?live')
+    const first = frame(1000)
+    Object.assign(first.players[1], { level: 87, kills: 9, deaths: 4, combat_score: 321 })
+    latestSocket().send(hello)
+    latestSocket().send({ type: 'snapshot', ...state(1000), frame: first })
+    const search = screen.getByRole('searchbox', { name: 'Find a player' })
+    await userEvent.type(search, 'nobody')
+    expect(screen.getByText('No such player')).toBeInTheDocument()
+    await userEvent.clear(search)
+    await userEvent.type(search, 'neo')
+    await userEvent.click(screen.getByRole('button', { name: /Neon/ }))
+
+    const card = screen.getByRole('region', { name: 'Selected player' })
+    expect(card).toHaveTextContent('Level 87')
+    expect(card).toHaveTextContent('2.25')
+    expect(card).toHaveTextContent('321')
+    expect(search).toHaveValue('')
+    await userEvent.click(within(card).getByRole('button', { name: 'Deselect' }))
+    expect(screen.queryByRole('region', { name: 'Selected player' })).toBeNull()
+  })
+
   it('says when the stream has ended', () => {
     renderApp('/?live')
     latestSocket().send(hello)

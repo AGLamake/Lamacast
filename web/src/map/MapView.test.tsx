@@ -154,4 +154,97 @@ describe('MapView', () => {
       expect(picked).toEqual([])
     })
   })
+
+  describe('the selected player', () => {
+    const at = (x: number, selected: string | null = 'p1'): Scene => ({
+      ...EMPTY_SCENE,
+      markers: [marker({ id: 'p1', x })],
+      selected,
+    })
+
+    async function showScene(first: Scene) {
+      const page = (current: Scene) => (
+        <I18nextProvider i18n={i18n}>
+          <MapView scene={current} />
+        </I18nextProvider>
+      )
+      const view = render(page(first))
+      await act(async () => {})
+      const canvas = view.container.querySelector('canvas')!
+      canvas.setPointerCapture = () => undefined
+      return {
+        canvas,
+        ring: () => canvases.get(canvas)!.arcs.at(-1)!,
+        move: async (next: Scene) => {
+          view.rerender(page(next))
+          await act(async () => {})
+        },
+      }
+    }
+
+    it('stays in the middle while they move', async () => {
+      const { ring, move } = await showScene(at(0, null))
+      await move(at(30_000))
+      expect(ring().x).toBeCloseTo(500)
+      await move(at(35_000))
+      expect(ring().x).toBeCloseTo(500)
+    })
+
+    it('is let go when the map is dragged', async () => {
+      const { canvas, ring, move } = await showScene(at(0, null))
+      await move(at(30_000))
+      fireEvent.pointerDown(canvas, { clientX: 100, clientY: 100, pointerId: 1 })
+      fireEvent.pointerMove(canvas, { clientX: 150, clientY: 100, pointerId: 1 })
+      fireEvent.pointerUp(canvas, { clientX: 150, clientY: 100, pointerId: 1 })
+      await act(async () => {})
+      expect(ring().x).toBeCloseTo(550)
+      await move(at(35_000))
+      // 5000 cm are 150 px at six times the fitting zoom
+      expect(ring().x).toBeCloseTo(700)
+    })
+
+    it('is followed again after coming back to the map', async () => {
+      const { ring, move } = await showScene(at(0, null))
+      await move({ ...at(0), markers: [] })
+      await move(at(-40_000))
+      expect(ring().x).toBeCloseTo(500)
+    })
+  })
+
+  describe('hovering', () => {
+    async function hoverOver(current: Scene, x: number, y: number) {
+      const hovers: (string[] | null)[] = []
+      const view = render(
+        <I18nextProvider i18n={i18n}>
+          <MapView scene={current} onHover={(hover) => hovers.push(hover?.ids ?? null)} />
+        </I18nextProvider>,
+      )
+      await act(async () => {})
+      const canvas = view.container.querySelector('canvas')!
+      fireEvent.pointerMove(canvas, { clientX: x, clientY: y })
+      fireEvent.pointerLeave(canvas)
+      return hovers
+    }
+
+    it('names the player under the pointer until it leaves', async () => {
+      const players = { ...EMPTY_SCENE, markers: [marker({ id: 'p1', x: 30_000, y: 10_000 })] }
+      expect(await hoverOver(players, 652, 548)).toEqual([['p1'], null])
+      expect(await hoverOver(players, 100, 100)).toEqual([])
+    })
+
+    it('names the whole crew of a vehicle', async () => {
+      const vehicle = {
+        side: 'axis' as const,
+        unit: 'ABLE',
+        x: 0,
+        y: 0,
+        kind: 'armor' as const,
+        crew: ['1', '2'],
+      }
+      expect(await hoverOver({ ...EMPTY_SCENE, vehicles: [vehicle] }, 500, 500)).toEqual([
+        ['1', '2'],
+        null,
+      ])
+    })
+  })
 })

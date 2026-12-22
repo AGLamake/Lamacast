@@ -3,20 +3,18 @@ import { useTranslation } from 'react-i18next'
 import { findLayer, findMap } from '../catalog'
 import { buildSpawnTimeline, type SpawnTimeline } from '../analysis/spawns'
 import { ALL_VISIBLE, type Visible } from '../map/scene'
-import { MapView, type MapHandle } from '../map/MapView'
 import { useMapImage } from '../map/useMapImage'
 import type { Frame, RecordedEvent, RecordingReader } from '../recording'
 import { useIcons } from '../map/useIcons'
 import { ChatPanel } from '../panels/ChatPanel'
 import { KillFeed } from '../panels/KillFeed'
-import { MatchBar } from '../panels/MatchBar'
 import { downloadLog } from '../log/download'
 import { Scoreboard } from '../panels/Scoreboard'
 import { chatOf, killsOf, lastBefore } from '../panels/feed'
 import { scoreMarks, type ScoreMark } from '../replay/marks'
 import { Timeline } from '../replay/Timeline'
 import { usePlayback } from '../replay/usePlayback'
-import { LayerToggles } from './LayerToggles'
+import { MatchMap } from './MatchMap'
 import { covers, surrounding } from './surrounding'
 import { sceneBetween } from './view'
 
@@ -44,7 +42,6 @@ export function Viewer({ reader, name, onClose }: Props) {
   const applied = useRef(0)
   const [events, setEvents] = useState<RecordedEvent[]>([])
   const icons = useIcons()
-  const handle = useRef<MapHandle>(null)
 
   useEffect(() => {
     let current = true
@@ -144,11 +141,7 @@ export function Viewer({ reader, name, onClose }: Props) {
       </div>
       {board && <Scoreboard players={frame?.players ?? []} />}
       <div className={board ? 'hidden' : 'flex min-h-0 flex-1 gap-3'}>
-        <div className="relative min-w-0 flex-1">
-          <MapView ref={handle} scene={scene} onSelect={setSelected} />
-          <LayerToggles visible={visible} onChange={setVisible} />
-          {frame && <MatchBar session={frame.session} />}
-        </div>
+        <MatchMap scene={scene} frame={frame} onSelect={setSelected} onVisible={setVisible} />
         <aside className="grid w-80 shrink-0 grid-rows-2 gap-3 overflow-hidden">
           <KillFeed lines={lastBefore(kills, time, FEED_LINES)} />
           <ChatPanel lines={lastBefore(chat, time, FEED_LINES)} />

@@ -1,4 +1,4 @@
-import { type Ref, useEffect, useImperativeHandle, useRef } from 'react'
+import { type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   type Camera,
@@ -9,7 +9,7 @@ import {
   panBy,
   zoomAt,
 } from './camera'
-import { markerAt } from './pick'
+import { nearestTo } from './pick'
 import { type Ctx, drawMap } from './renderer'
 import type { Scene } from './scene'
 
@@ -17,6 +17,17 @@ export interface MapHandle {
   /** Draw again on the next frame; call it after changing the scene in place. */
   invalidate(): void
   center(): void
+  /** Bring the camera back to the selected player and keep it there. */
+  follow(): void
+}
+
+/** The players under the pointer, where it is and how big the map is, in screen pixels. */
+export interface Hover {
+  ids: string[]
+  x: number
+  y: number
+  width: number
+  height: number
 }
 
 interface Props {
@@ -26,11 +37,14 @@ interface Props {
   onFrame?: (milliseconds: number) => void
   /** A click on a player gives their id and centres the map on them; a click elsewhere gives null. */
   onSelect?: (id: string | null) => void
+  /** A player, or the crew of a vehicle, came under the pointer or left it. */
+  onHover?: (hover: Hover | null) => void
 }
 
 const WHEEL_STEP = 0.0015
 const BUTTON_STEP = 1.5
 const CLICK_REACH = 14
+const HOVER_REACH = 10
 const CLICK_DRIFT = 4
 const FOLLOW_ZOOM = 6
 
@@ -38,7 +52,7 @@ const FOLLOW_ZOOM = 6
  * The map canvas. Camera and drawing live outside React state: React only renders the canvas
  * and the buttons, and a frame is drawn only when something changed and the tab is visible.
  */
-export function MapView({ scene, ref, onFrame, onSelect }: Props) {
+export function MapView({ scene, ref, onFrame, onSelect, onHover }: Props) {
   const { t } = useTranslation()
   const canvas = useRef<HTMLCanvasElement>(null)
   const sceneRef = useRef(scene)
@@ -46,6 +60,11 @@ export function MapView({ scene, ref, onFrame, onSelect }: Props) {
   const viewport = useRef<Viewport>({ width: 0, height: 0 })
   const request = useRef(0)
   const frameHook = useRef(onFrame)
+  const hoverHook = useRef(onHover)
+  const pointer = useRef<{ x: number; y: number } | null>(null)
+  const hovered = useRef('')
+  /** The least zoom to follow the selected player with; null once the map was moved by hand. */
+  const following = useRef<number | null>(null)
   const draw = useRef<() => void>(() => undefined)
 
   function invalidate() {
@@ -66,14 +85,65 @@ export function MapView({ scene, ref, onFrame, onSelect }: Props) {
     update((current, size) => zoomAt(current, size, sx, sy, factor))
   }
 
-  const recenter = () => update((_, size) => centeredCamera(size))
-  useImperativeHandle(ref, () => ({ invalidate, center: recenter }))
+  function recenter() {
+    following.current = null
+    update((_, size) => centeredCamera(size))
+  }
+
+  function follow() {
+    following.current = FOLLOW_ZOOM
+    invalidate()
+  }
+
+  useImperativeHandle(ref, () => ({ invalidate, center: recenter, follow }))
+
+  function keepSelectedInView() {
+    if (following.current === null || camera.current === null) return
+    const { markers, selected } = sceneRef.current
+    const target = markers.find((marker) => marker.id === selected)
+    if (!target) return
+    camera.current = centerOn(
+      camera.current,
+      viewport.current,
+      target.x,
+      target.y,
+      following.current,
+    )
+    // Only the first step zooms in, after that the zoom is up to the viewer.
+    following.current = 0
+  }
+
+  function playersUnder(x: number, y: number): string[] {
+    if (camera.current === null) return []
+    const { markers, vehicles, visible } = sceneRef.current
+    const under = <T extends { x: number; y: number }>(things: readonly T[]) =>
+      nearestTo(things, camera.current!, viewport.current, x, y, HOVER_REACH)
+    const vehicle = visible.vehicles ? under(vehicles) : null
+    if (vehicle) return vehicle.crew
+    const marker = visible.players ? under(markers) : null
+    return marker ? [marker.id] : []
+  }
+
+  /** Players move under a still pointer too, so this runs after each frame as well. */
+  function updateHover() {
+    const at = pointer.current
+    const ids = at ? playersUnder(at.x, at.y) : []
+    const key = at && ids.length > 0 ? [at.x, at.y, ...ids].join() : ''
+    if (key === hovered.current) return
+    hovered.current = key
+    hoverHook.current?.(at && key ? { ids, ...at, ...viewport.current } : null)
+  }
+
+  const hoverAfterFrame = useEffectEvent(updateHover)
 
   useEffect(() => {
     frameHook.current = onFrame
-  }, [onFrame])
+    hoverHook.current = onHover
+  }, [onFrame, onHover])
 
   useEffect(() => {
+    if (scene.selected !== sceneRef.current.selected)
+      following.current = scene.selected === null ? null : FOLLOW_ZOOM
     sceneRef.current = scene
     invalidate()
   }, [scene])
@@ -87,10 +157,12 @@ export function MapView({ scene, ref, onFrame, onSelect }: Props) {
       request.current = 0
       if (document.hidden || camera.current === null) return
       const started = performance.now()
+      keepSelectedInView()
       const ratio = window.devicePixelRatio || 1
       context.setTransform(ratio, 0, 0, ratio, 0, 0)
       drawMap(context as Ctx, viewport.current, camera.current, sceneRef.current)
       frameHook.current?.(performance.now() - started)
+      hoverAfterFrame()
     }
 
     function resize() {
@@ -123,7 +195,7 @@ export function MapView({ scene, ref, onFrame, onSelect }: Props) {
   function click(event: React.PointerEvent<HTMLCanvasElement>) {
     const box = event.currentTarget.getBoundingClientRect()
     if (camera.current === null) return
-    const found = markerAt(
+    const found = nearestTo(
       sceneRef.current.markers,
       camera.current,
       viewport.current,
@@ -131,7 +203,10 @@ export function MapView({ scene, ref, onFrame, onSelect }: Props) {
       event.clientY - box.top,
       CLICK_REACH,
     )
-    if (found) update((current, size) => centerOn(current, size, found.x, found.y, FOLLOW_ZOOM))
+    if (found) {
+      update((current, size) => centerOn(current, size, found.x, found.y, FOLLOW_ZOOM))
+      if (found.id === sceneRef.current.selected) following.current = FOLLOW_ZOOM
+    }
     onSelect?.(found?.id ?? null)
   }
 
@@ -150,6 +225,8 @@ export function MapView({ scene, ref, onFrame, onSelect }: Props) {
         }}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId)
+          pointer.current = null
+          updateHover()
           drag.current = {
             x: event.clientX,
             y: event.clientY,
@@ -159,8 +236,15 @@ export function MapView({ scene, ref, onFrame, onSelect }: Props) {
         }}
         onPointerMove={(event) => {
           const from = drag.current
-          if (!from) return
+          if (!from) {
+            const box = event.currentTarget.getBoundingClientRect()
+            pointer.current = { x: event.clientX - box.left, y: event.clientY - box.top }
+            updateHover()
+            return
+          }
           drag.current = { ...from, x: event.clientX, y: event.clientY }
+          if (Math.hypot(event.clientX - from.startX, event.clientY - from.startY) > CLICK_DRIFT)
+            following.current = null
           update((current, size) =>
             panBy(current, size, event.clientX - from.x, event.clientY - from.y),
           )
@@ -175,6 +259,10 @@ export function MapView({ scene, ref, onFrame, onSelect }: Props) {
             click(event)
         }}
         onPointerCancel={() => (drag.current = null)}
+        onPointerLeave={() => {
+          pointer.current = null
+          updateHover()
+        }}
         onDoubleClick={recenter}
       />
       <div className="absolute right-3 top-3 flex flex-col gap-1">

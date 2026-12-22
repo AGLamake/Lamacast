@@ -7,6 +7,7 @@ export class RecordingCtx implements Ctx {
   strokeStyle: string | CanvasGradient | CanvasPattern = ''
   lineWidth = 1
   font = ''
+  textAlign: CanvasTextAlign = 'start'
   textBaseline: CanvasTextBaseline = 'alphabetic'
   globalAlpha = 1
   arcs: { x: number; y: number; r: number }[] = []

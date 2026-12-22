@@ -10,6 +10,7 @@ export interface Ctx {
   strokeStyle: string | CanvasGradient | CanvasPattern
   lineWidth: number
   font: string
+  textAlign: CanvasTextAlign
   textBaseline: CanvasTextBaseline
   globalAlpha: number
   save(): void
@@ -192,6 +193,8 @@ function drawPoints(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene):
 /** Past this zoom the discs grow a role icon; before it a plain dot is easier to read. */
 const ICON_ZOOM = 2.5
 const ICON_RADIUS = 9
+/** Closer still there is room for the names. */
+const NAME_ZOOM = 4
 
 function drawMarkers(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
   const icons = zoomLevel(camera, viewport) >= ICON_ZOOM ? scene.icons : null
@@ -215,6 +218,7 @@ function drawMarkers(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene)
     ctx.fill()
   }
   if (icons) drawRoleIcons(ctx, viewport, camera, scene, icons, visible)
+  if (zoomLevel(camera, viewport) >= NAME_ZOOM) drawNames(ctx, viewport, camera, scene, visible)
   drawSelected(ctx, viewport, camera, scene)
 }
 
@@ -234,6 +238,25 @@ function drawRoleIcons(
     const [x, y] = toScreen(camera, viewport, marker.x, marker.y)
     ctx.drawImage(image, x - size / 2, y - size / 2, size, size)
   }
+}
+
+function drawNames(
+  ctx: Ctx,
+  viewport: Viewport,
+  camera: Camera,
+  scene: Scene,
+  visible: (marker: Marker) => boolean,
+): void {
+  ctx.save()
+  ctx.font = '11px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'bottom'
+  for (const marker of scene.markers) {
+    if (marker.id === scene.selected || !visible(marker)) continue
+    const [x, y] = toScreen(camera, viewport, marker.x, marker.y)
+    label(ctx, marker.name, x, y - ICON_RADIUS - 2)
+  }
+  ctx.restore()
 }
 
 const SPAWN_HALF = 9

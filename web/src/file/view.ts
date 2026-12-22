@@ -20,6 +20,9 @@ export function sceneBetween(frames: Pair | null, time: number, look: Look): Sce
   const vehicles = frame ? detectVehicles(frame.players) : []
   const inside = playersInside(vehicles)
   const moving = frames ? markersBetween(frames.before, frames.after, time) : []
-  const markers = look.visible.vehicles ? moving.filter((m) => !inside.has(m.id)) : moving
+  // The selected player keeps their marker in a vehicle too, so the camera can follow them.
+  const markers = look.visible.vehicles
+    ? moving.filter((m) => !inside.has(m.id) || m.id === look.selected)
+    : moving
   return sceneOf(frame, markers, { ...look, vehicles })
 }
