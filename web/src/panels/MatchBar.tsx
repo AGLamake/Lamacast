@@ -1,0 +1,40 @@
+import { useTranslation } from 'react-i18next'
+import { findLayer, findMap } from '../catalog'
+import type { SessionRow } from '../recording'
+import { clock } from './clock'
+
+/** The score of the match, or morale in Conquest, with the factions and the time left. */
+export function MatchBar({ session }: { session: SessionRow }) {
+  const { t } = useTranslation()
+  const layer = findLayer(session.map)
+  const map = findMap(layer?.map ?? '')
+  const mode = layer?.mode ?? session.mode
+  const morale = mode === 'conquest' ? session.morale : null
+  const [allies, axis] = morale ? morale.slice(1) : [session.allied_score, session.axis_score]
+
+  // Live servers do not name the factions, the map does.
+  const alliedName = session.allied_faction || map?.allies || t('board.allies')
+  const axisName = session.axis_faction || map?.axis || t('board.axis')
+
+  return (
+    <section
+      aria-label={t('match.title')}
+      className="pointer-events-none absolute left-1/2 top-3 flex -translate-x-1/2 flex-col items-center rounded border border-line bg-ink/80 px-4 py-1 tabular-nums"
+    >
+      <div className="flex items-baseline gap-3 whitespace-nowrap">
+        <span className="text-sm text-allies">{alliedName}</span>
+        <strong className="text-lg">
+          {allies} – {axis}
+        </strong>
+        <span className="text-sm text-axis">{axisName}</span>
+      </div>
+      <div className="flex gap-2 text-xs text-slate-400">
+        {morale && <span>{t('match.morale')}</span>}
+        {/* Recordings converted from the old format do not know the time left. */}
+        {session.remaining_time > 0 && (
+          <span title={t('match.left')}>{clock(session.remaining_time * 1000)}</span>
+        )}
+      </div>
+    </section>
+  )
+}

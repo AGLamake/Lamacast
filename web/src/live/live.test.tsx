@@ -220,6 +220,7 @@ describe('live mode', () => {
     socket.send({ type: 'snapshot', ...state(1000, [kill(800)]) })
     expect(screen.getByText('LIVE')).toBeInTheDocument()
     expect(screen.getByText(/Live server/)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Match' })).toHaveTextContent('us2 – 3ger')
     const feed = screen.getByRole('region', { name: 'Kills' })
     expect(within(feed).getByText('Yato')).toBeInTheDocument()
 

@@ -9,6 +9,9 @@ export interface MapInfo {
   name: string
   pretty_name: string
   short_name: string
+  /** Short names of the factions, such as US and GER. */
+  allies: string
+  axis: string
   orientation: 'horizontal' | 'vertical'
   allies_direction: string
 }

@@ -156,6 +156,27 @@ describe('kill feed and chat', () => {
   })
 })
 
+describe('match bar', () => {
+  it('follows the score as the recording goes on', async () => {
+    renderApp()
+    await choose('warfare.lcast')
+    const bar = await screen.findByRole('region', { name: 'Match' })
+    expect(bar).toHaveTextContent('0 – 2')
+    const slider = await screen.findByRole('slider', { name: 'Time in the match' })
+    await waitFor(() => expect(slider).toHaveAttribute('max', '61000'))
+    fireEvent.change(slider, { target: { value: '61000' } })
+    await waitFor(() => expect(bar).toHaveTextContent('2 – 2'))
+  })
+
+  it('shows morale in Conquest', async () => {
+    renderApp()
+    await choose('conquest.lcast')
+    const bar = await screen.findByRole('region', { name: 'Match' })
+    expect(bar).toHaveTextContent('100 – 100')
+    expect(bar).toHaveTextContent('morale')
+  })
+})
+
 describe('scoreboard', () => {
   it('swaps the map for the table of the players and back', async () => {
     renderApp()

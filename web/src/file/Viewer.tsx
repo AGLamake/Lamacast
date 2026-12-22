@@ -9,6 +9,7 @@ import type { Frame, RecordedEvent, RecordingReader } from '../recording'
 import { useIcons } from '../map/useIcons'
 import { ChatPanel } from '../panels/ChatPanel'
 import { KillFeed } from '../panels/KillFeed'
+import { MatchBar } from '../panels/MatchBar'
 import { downloadLog } from '../log/download'
 import { Scoreboard } from '../panels/Scoreboard'
 import { chatOf, killsOf, lastBefore } from '../panels/feed'
@@ -146,6 +147,7 @@ export function Viewer({ reader, name, onClose }: Props) {
         <div className="relative min-w-0 flex-1">
           <MapView ref={handle} scene={scene} onSelect={setSelected} />
           <LayerToggles visible={visible} onChange={setVisible} />
+          {frame && <MatchBar session={frame.session} />}
         </div>
         <aside className="grid w-80 shrink-0 grid-rows-2 gap-3 overflow-hidden">
           <KillFeed lines={lastBefore(kills, time, FEED_LINES)} />

@@ -9,6 +9,7 @@ import { useIcons } from '../map/useIcons'
 import { useMapImage } from '../map/useMapImage'
 import { ChatPanel } from '../panels/ChatPanel'
 import { KillFeed } from '../panels/KillFeed'
+import { MatchBar } from '../panels/MatchBar'
 import { Scoreboard } from '../panels/Scoreboard'
 import { chatOf, killsOf, lastBefore } from '../panels/feed'
 import { shownTime, type StreamState } from './stream'
@@ -107,6 +108,7 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
         <div className="relative min-w-0 flex-1">
           <MapView scene={scene} onSelect={setSelected} />
           <LayerToggles visible={visible} onChange={setVisible} />
+          {latest && <MatchBar session={latest.session} />}
         </div>
         <aside className="grid w-80 shrink-0 grid-rows-2 gap-3 overflow-hidden">
           <KillFeed lines={lastBefore(kills, time, FEED_LINES)} />

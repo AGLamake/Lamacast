@@ -64,6 +64,11 @@
       "unit": "Squad"
     }
   },
+  "match": {
+    "title": "Match",
+    "morale": "morale",
+    "left": "Time left"
+  },
   "board": {
     "title": "Scoreboard",
     "show": "Scoreboard",
