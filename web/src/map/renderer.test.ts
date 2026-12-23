@@ -30,6 +30,21 @@ describe('drawMap', () => {
     expect(ctx.arcs[0].r).toBeCloseTo(point.radius * camera.scale)
   })
 
+  it('tells apart the points of each side and those in contest', () => {
+    const layer = layersOf('warfare')[0]
+    const territory = {
+      owners: ['allies', 'allies', 'none', 'axis', 'axis'] as const,
+      contested: [2],
+    }
+    const ctx = new RecordingCtx()
+    const visible = { ...ALL_VISIBLE, territory: false, players: false }
+    drawMap(ctx, viewport, centeredCamera(viewport), scene({ layer, territory, visible }))
+    expect(ctx.fills).toEqual([...Array(6).fill('#4da3ff'), ...Array(6).fill('#ff6a5c')])
+    const rings = ctx.strokes.filter((stroke) => stroke.color === '#000000')
+    expect(rings.filter((ring) => ring.alpha === 1)).toHaveLength(2 * 3)
+    expect(rings.filter((ring) => ring.alpha < 1)).toHaveLength(2 * 12)
+  })
+
   it('draws no points without a layer, and clears the frame first', () => {
     const ctx = new RecordingCtx()
     drawMap(ctx, viewport, centeredCamera(viewport), EMPTY_SCENE)
@@ -69,7 +84,7 @@ describe('drawMap', () => {
       scene({ layer }),
     )
     expect(near.texts).toContain('A3')
-    expect(near.texts).toContain(objectivesOf(layer)[0].name)
+    expect(near.texts).toContain(objectivesOf(layer)[0].name.toUpperCase())
   })
 
   it('names the points in the language of the interface, or in English without a translation', () => {
@@ -80,8 +95,8 @@ describe('drawMap', () => {
     const near = zoomAt(centeredCamera(viewport), viewport, 500, 500, 3)
     const changed = { ...layer, layout: { sectors: [[made, ...others]] } }
     drawMap(ctx, viewport, near, scene({ layer: changed, language: 'ru' }))
-    expect(ctx.texts).toContain('Старт 502-й')
-    expect(ctx.texts).toContain('Nowhere Farm')
+    expect(ctx.texts).toContain('СТАРТ 502-Й')
+    expect(ctx.texts).toContain('NOWHERE FARM')
   })
 
   it('swaps the playable band of the grid on vertical maps', () => {

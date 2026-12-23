@@ -1,4 +1,3 @@
-import { objectivesOf } from '../catalog'
 import { pointName, roleName } from '../catalog/names'
 import { type Camera, type Viewport, WORLD_LIMIT, toScreen, zoomLevel } from './camera'
 import type { VehicleKind } from '../analysis/vehicles'
@@ -169,29 +168,63 @@ function drawCellLabels(
   }
 }
 
+const POINT_COLOR = '#000000'
+const HATCH_GAP = 6
+/** Points nobody can take right now step back behind the ones being fought for. */
+const HELD_ALPHA = 0.55
+
+/** Capture points as on the map of the game: a black ring, hatched, with the name above. */
 function drawPoints(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
   if (!scene.layer) return
+  const named = zoomLevel(camera, viewport) >= LABEL_ZOOM
   ctx.save()
-  ctx.lineWidth = 2
-  ctx.strokeStyle = '#e0a526'
-  ctx.fillStyle = 'rgba(224,165,38,0.18)'
-  for (const point of objectivesOf(scene.layer)) {
-    const [x, y] = toScreen(camera, viewport, point.pos[0], point.pos[1])
-    ctx.beginPath()
-    ctx.arc(x, y, point.radius * camera.scale, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
-  }
-  if (zoomLevel(camera, viewport) >= LABEL_ZOOM) {
-    ctx.font = '13px sans-serif'
-    ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#ffffff'
-    for (const point of objectivesOf(scene.layer)) {
+  scene.layer.layout.sectors.forEach((points, row) => {
+    const owner = scene.territory?.owners[row] ?? 'none'
+    const open = scene.territory?.contested.includes(row) ?? true
+    for (const point of points) {
       const [x, y] = toScreen(camera, viewport, point.pos[0], point.pos[1])
-      label(ctx, pointName(point.name, scene.language), x + point.radius * camera.scale + 4, y)
+      drawPoint(ctx, x, y, point.radius * camera.scale, owner, open)
+      if (named) drawPointName(ctx, x, y - point.radius * camera.scale, point.name, scene.language)
     }
-  }
+  })
   ctx.restore()
+}
+
+function drawPoint(ctx: Ctx, x: number, y: number, r: number, owner: Side, open: boolean): void {
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, Math.PI * 2)
+  if (owner !== 'none') {
+    ctx.globalAlpha = 0.3
+    ctx.fillStyle = SIDE_COLOR[owner]
+    ctx.fill()
+  }
+  ctx.globalAlpha = open ? 1 : HELD_ALPHA
+  ctx.strokeStyle = POINT_COLOR
+  ctx.lineWidth = open ? 3 : 2
+  ctx.stroke()
+  hatch(ctx, x, y, r)
+  ctx.globalAlpha = 1
+}
+
+/** Slanted lines across a circle, spaced the same at any zoom. */
+function hatch(ctx: Ctx, x: number, y: number, r: number): void {
+  ctx.beginPath()
+  for (let d = HATCH_GAP / 2 - Math.ceil(r / HATCH_GAP) * HATCH_GAP; d < r; d += HATCH_GAP) {
+    if (d <= -r) continue
+    const half = Math.sqrt(r * r - d * d)
+    // `d` runs down to the right, the line itself up to the right.
+    ctx.moveTo(x + (d - half) * Math.SQRT1_2, y + (d + half) * Math.SQRT1_2)
+    ctx.lineTo(x + (d + half) * Math.SQRT1_2, y + (d - half) * Math.SQRT1_2)
+  }
+  ctx.lineWidth = 1
+  ctx.stroke()
+}
+
+function drawPointName(ctx: Ctx, x: number, top: number, name: string, language: string): void {
+  ctx.font = 'bold 13px "Arial Narrow", "Roboto Condensed", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'bottom'
+  label(ctx, pointName(name, language).toLocaleUpperCase(language), x, top - 6)
 }
 
 /** Past this zoom the discs grow a role icon; before it a plain dot is easier to read. */
