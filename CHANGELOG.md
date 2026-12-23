@@ -11,6 +11,7 @@ The first release, 0.1.0, is being prepared.
 
 - Replays of `.lcast` recordings in the browser: tactical map, players, capture points, territory, kills,
   chat and a scoreboard.
+- Export of a part of a match as a video, made in the browser.
 - Garrisons, outposts, vehicles and active capture points, worked out from the movements of players.
 - Desktop app for Windows: saved servers, live view, recording, updates.
 - Connections over RCON and CRCON, with read-only commands.

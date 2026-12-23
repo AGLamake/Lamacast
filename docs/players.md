@@ -40,6 +40,16 @@ Admins may also send you a link that opens the match at once. It looks like
 Click a player on the map, or type a name into "Find a player". The card shows their role, kills and
 deaths. "Follow" keeps them in the middle of the map.
 
+## Save a video
+
+1. Move and zoom the map the way you want it in the video. A followed player stays followed.
+2. Press "Export video" and enter the start and the end, or take them from the slider with ⌖.
+3. Choose the speed and the size and press "Make the video". The file goes to your downloads.
+
+The video shows the map with the score, without the kills, the chat and the sound. It can last 10 minutes
+at most: a whole match fits at ×16. Keep the page open until the video is ready. It is made on your
+computer, nothing is uploaded.
+
 ## Read the map
 
 | On the map | Meaning |

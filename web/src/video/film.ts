@@ -87,7 +87,8 @@ function drawBackground(ctx: FilmCtx): void {
   ctx.restore()
 }
 
-const BAR = { width: 460, height: 54, top: 12 }
+const BAR = { width: 400, height: 40, top: 12 }
+const TIME_LEFT_ROOM = 16
 const SCORE_ROOM = 56
 
 /** The score with the time left, as over the map in the viewer, and the time of the recording. */
@@ -101,7 +102,8 @@ function drawScore(ctx: FilmCtx, session: SessionRow, { colors, language }: Scen
 
   ctx.save()
   ctx.fillStyle = 'rgba(18,22,28,0.8)'
-  ctx.fillRect(middle - BAR.width / 2, BAR.top, BAR.width, BAR.height)
+  const height = BAR.height + (session.remaining_time > 0 ? TIME_LEFT_ROOM : 0)
+  ctx.fillRect(middle - BAR.width / 2, BAR.top, BAR.width, height)
   ctx.fillRect(12, SCREEN.height - 40, 84, 28)
   ctx.textBaseline = 'middle'
 

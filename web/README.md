@@ -40,6 +40,15 @@ The page opens a `.lcast` file in two ways:
 
 `?demo` shows the demo map with moving players instead.
 
+## Exporting a video
+
+`src/video/` turns a part of a recording into a file: `film.ts` draws the match frame by frame with the
+same renderer as the map, `encode.ts` packs the frames with WebCodecs and
+[Mediabunny](https://mediabunny.dev/). It does not record the screen, so it runs faster than the match
+and drops no frames. The result is H.264 in MP4, or WebM where the browser cannot write H.264.
+The file is put together in memory, hence the limit of 10 minutes of video. WebCodecs needs https or
+localhost. The encoder is a separate chunk, loaded on the first export.
+
 ## Following a stream
 
 `lamacast serve` streams a live server or a recording over WebSocket ([protocol](../docs/protocol.md)),
