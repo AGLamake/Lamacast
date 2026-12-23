@@ -30,6 +30,12 @@ describe('weapon icons for the whole catalog', () => {
     expect(weaponIcon('MK2 GRENADE', 'MK2 GRENADE', 'Grenade')).toMatch(/MK2/)
   })
 
+  it('tells the medical supplies and the ammunition boxes apart', () => {
+    const boxes = ['SUPPLIES', 'MEDICAL SUPPLIES', 'SMALL AMMUNITION BOX', 'EXPLOSIVE AMMO BOX']
+    const icons = boxes.map((id) => weaponIcon(id, '', 'Supplies'))
+    expect(new Set(icons).size).toBe(boxes.length)
+  })
+
   it('falls back to the kind for tank guns', () => {
     expect(weaponIcon('75MM CANNON [M3 GUN]', '', 'Tank Cannon')).not.toBeNull()
   })

@@ -58,9 +58,18 @@ describe('MatchBar', () => {
     expect(bar).toHaveTextContent('США3 – 2Германия')
   })
 
+  it('draws the emblems of both factions', () => {
+    const emblems = (bar: HTMLElement) => [...bar.querySelectorAll('img')].map((img) => img.src)
+    expect(emblems(show())).toEqual([
+      expect.stringContaining('us.png'),
+      expect.stringContaining('german.png'),
+    ])
+  })
+
   it('names the sides on an unknown map', () => {
     const bar = show({ allied_faction: '', axis_faction: '', map: 'new_map' })
     expect(bar).toHaveTextContent('Allies3 – 2Axis')
+    expect(bar.querySelector('img')).toBeNull()
   })
 
   it('hides the time when it is not known', () => {
