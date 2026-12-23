@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConnectionForm } from './ConnectionForm'
+import { errorText } from './errors'
 import { ExportForm, ImportForm } from './Transfer'
 import type { ConnectionFields, ConnectionInfo } from './control'
 
@@ -76,7 +77,7 @@ export function Servers({ ask }: { ask: Ask }) {
           </span>
         )}
       </div>
-      {error && <p className="text-amber-400">{error}</p>}
+      {error && <p className="text-amber-400">{errorText(t, error)}</p>}
       {editing !== null && (
         <ConnectionForm
           editing={editing === 'new' ? null : editing}

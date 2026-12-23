@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { errorText } from './errors'
 import type { ConnectionFields, ConnectionInfo } from './control'
 
 interface Props {
@@ -69,7 +70,7 @@ export function ConnectionForm({ editing, onSave, onCancel }: Props) {
         <input
           className={input}
           value={fields.address}
-          placeholder={fields.kind === 'rcon' ? '203.0.113.5:7779' : 'https://crcon.example:8010'}
+          placeholder={fields.kind === 'rcon' ? '203.0.113.5:7779' : 'https://crcon.example'}
           onChange={(e) => set({ address: e.target.value })}
         />
       </label>
@@ -85,7 +86,7 @@ export function ConnectionForm({ editing, onSave, onCancel }: Props) {
         />
       </label>
       {fields.kind === 'crcon' && <p className="text-slate-400">{t('servers.crconHint')}</p>}
-      {error && <p className="text-amber-400">{error}</p>}
+      {error && <p className="text-amber-400">{errorText(t, error)}</p>}
       <div className="flex gap-2">
         <button
           type="submit"

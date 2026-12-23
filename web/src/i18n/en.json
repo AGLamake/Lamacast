@@ -168,6 +168,28 @@
     "expires": "until {{when}}",
     "expired": "expired"
   },
+  "errors": {
+    "unreachable": "Cannot connect to the server ({{detail}}). Check the address and the RCON port.",
+    "password": "The server rejected the RCON password.",
+    "refused": "The server refused the request (status {{detail}}).",
+    "crconUnreachable": "Cannot reach CRCON ({{detail}}). Check the address, the port and the certificate.",
+    "token": "CRCON rejected the token.",
+    "permissions": "The CRCON user lacks permissions: {{detail}}.",
+    "endpoint": "The CRCON token may not use {{detail}}.",
+    "redirect": "CRCON redirects to another address: use that one.",
+    "crconOld": "CRCON {{detail}} is too old: 11.6.0 or newer is needed.",
+    "crconBroken": "CRCON {{detail}} sends broken player data: please update it.",
+    "crconAnswer": "CRCON did not answer as expected: {{detail}}.",
+    "name": "Give the server a name.",
+    "secret": "Enter the password or token.",
+    "rconAddress": "An RCON address is host:port, such as 203.0.113.5:7779.",
+    "crconAddress": "A CRCON address starts with http:// or https://.",
+    "expired": "This connection has expired: ask for a new one.",
+    "shortPassword": "The password needs at least {{detail}} characters.",
+    "notExport": "This is not a connection exported from Lamacast.",
+    "damagedExport": "The exported text is damaged or incomplete.",
+    "wrongPassword": "Wrong password, or the exported text is damaged."
+  },
   "recordings": {
     "title": "Recordings",
     "none": "No recordings yet.",

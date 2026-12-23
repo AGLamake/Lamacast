@@ -107,14 +107,14 @@ Send players the `.lcast` file and a link to [Watch a match](players.md).
 
 | Message | What to do |
 |---|---|
-| cannot connect to the server | Check the address and that the port is the RCON one. The server may be restarting |
-| the server rejected the RCON password | Copy the password again from the panel of your hosting |
-| an RCON address is host:port | Add the RCON port after a colon |
-| a CRCON address starts with http:// or https:// | Add it in front of the address |
-| cannot reach CRCON | Open the address in a browser on the same computer. If it does not open, check the port, the firewall and the tunnel. If the browser warns about the certificate, use a tunnel or get a valid one |
+| Cannot connect to the server | Check the address and that the port is the RCON one. The server may be restarting |
+| The server rejected the RCON password | Copy the password again from the panel of your hosting |
+| An RCON address is host:port | Add the RCON port after a colon |
+| A CRCON address starts with http:// or https:// | Add it in front of the address |
+| Cannot reach CRCON | Open the address in a browser on the same computer. If it does not open, check the port, the firewall and the tunnel. If the browser warns about the certificate, use a tunnel or get a valid one |
 | CRCON rejected the token, or 401 in the check | Create a new key, step 2 |
-| the CRCON token lacks…, the CRCON token may not use…, or 403 in the check | Add the missing permission, step 1 |
-| CRCON redirects elsewhere | Use the address the browser ends up on, often with `https` |
+| The CRCON user lacks permissions, the CRCON token may not use…, or 403 in the check | Add the missing permission, step 1 |
+| CRCON redirects to another address | Use the address the browser ends up on, often with `https` |
 | CRCON is too old, or sends broken player data | Update CRCON |
 
 If none of this helps, open an [issue](https://github.com/AGLamake/Lamacast/issues). The log is in

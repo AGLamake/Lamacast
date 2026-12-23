@@ -137,7 +137,7 @@ describe('the desktop app', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add a server' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     control().fail('save', 'the connection needs a name')
-    expect(await screen.findByText('the connection needs a name')).toBeInTheDocument()
+    expect(await screen.findByText('Give the server a name.')).toBeInTheDocument()
   })
 
   it('connects, watches, records and goes back to the list', async () => {
@@ -172,7 +172,7 @@ describe('the desktop app', () => {
     await openHome([server])
     await userEvent.click(await screen.findByRole('button', { name: 'Connect' }))
     control().fail('connect', 'the server rejected the RCON password')
-    expect(await screen.findByText('the server rejected the RCON password')).toBeInTheDocument()
+    expect(await screen.findByText('The server rejected the RCON password.')).toBeInTheDocument()
   })
 
   it('opens a recording from the core with the token', async () => {

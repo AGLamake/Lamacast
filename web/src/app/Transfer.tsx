@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { errorText } from './errors'
 import type { ConnectionInfo } from './control'
 
 const LIFETIMES = { day: 24, week: 7 * 24, month: 30 * 24, always: null } as const
@@ -45,7 +46,7 @@ function Panel({ title, action, onSubmit, onClose, children }: PanelProps) {
     >
       <h3 className="font-medium">{title}</h3>
       {children}
-      {error && <p className="text-amber-400">{error}</p>}
+      {error && <p className="text-amber-400">{errorText(t, error)}</p>}
       <div className="flex gap-2">
         <button
           type="submit"
