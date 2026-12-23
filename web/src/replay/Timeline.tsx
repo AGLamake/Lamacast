@@ -15,6 +15,7 @@ interface Props {
   playing: boolean
   speed: number
   onSeek: (t: number) => void
+  onStep: (direction: 1 | -1) => void
   onToggle: () => void
   onSpeed: (speed: number) => void
 }
@@ -30,8 +31,8 @@ export function Timeline(props: Props) {
   const left = (at: number) => `${duration > 0 ? (at / duration) * 100 : 0}%`
 
   return (
-    <div className="grid grid-cols-[2.25rem_3.5rem_1fr_3.5rem_auto] items-center gap-x-3 gap-y-1 text-sm">
-      <div className="relative col-start-3 h-6 px-2">
+    <div className="grid grid-cols-[auto_2.25rem_auto_3.5rem_1fr_3.5rem_auto] items-center gap-x-3 gap-y-1 text-sm">
+      <div className="relative col-start-5 h-6 px-2">
         <div role="group" aria-label={t('replay.marks')} className="relative size-full">
           {bins.map((bin) => (
             <button
@@ -62,11 +63,29 @@ export function Timeline(props: Props) {
 
       <button
         type="button"
+        onClick={() => props.onStep(-1)}
+        aria-label={t('replay.back')}
+        title={t('replay.back')}
+        className="col-start-1 rounded border border-line px-2 py-1 tabular-nums hover:border-accent"
+      >
+        −10
+      </button>
+      <button
+        type="button"
         onClick={props.onToggle}
         aria-label={props.playing ? t('replay.pause') : t('replay.play')}
-        className="col-start-1 rounded border border-line px-2 py-1 hover:border-accent"
+        className="rounded border border-line px-2 py-1 hover:border-accent"
       >
         {props.playing ? '❚❚' : '▶'}
+      </button>
+      <button
+        type="button"
+        onClick={() => props.onStep(1)}
+        aria-label={t('replay.forward')}
+        title={t('replay.forward')}
+        className="rounded border border-line px-2 py-1 tabular-nums hover:border-accent"
+      >
+        +10
       </button>
       <span className="tabular-nums">{clock(time)}</span>
       <input

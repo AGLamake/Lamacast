@@ -11,6 +11,8 @@ import { KillFeed } from '../panels/KillFeed'
 import { downloadLog } from '../log/download'
 import { Scoreboard } from '../panels/Scoreboard'
 import { chatOf, killsOf, lastBefore } from '../panels/feed'
+import { useHotkeys } from '../panels/useHotkeys'
+import { usePanels } from '../panels/usePanels'
 import { scoreMarks, type ScoreMark } from '../replay/marks'
 import { Timeline } from '../replay/Timeline'
 import { usePlayback } from '../replay/usePlayback'
@@ -19,6 +21,7 @@ import { covers, surrounding } from './surrounding'
 import { sceneBetween } from './view'
 
 const FEED_LINES = 30
+const STEP_MS = 10_000
 
 interface Props {
   reader: RecordingReader
@@ -35,7 +38,7 @@ export function Viewer({ reader, name, onClose }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const [timeline, setTimeline] = useState<SpawnTimeline | null>(null)
   const [visible, setVisible] = useState<Visible>(ALL_VISIBLE)
-  const [board, setBoard] = useState(false)
+  const { board, bare, toggleBoard } = usePanels()
   const [exporting, setExporting] = useState(false)
   const [scores, setScores] = useState<ScoreMark[]>([])
   const requested = useRef(0)
@@ -86,6 +89,9 @@ export function Viewer({ reader, name, onClose }: Props) {
   }, [reader, time, frames])
 
   const playback = usePlayback(duration, time, setTime)
+  const step = (direction: 1 | -1) =>
+    setTime((now) => Math.min(duration, Math.max(0, now + direction * STEP_MS)))
+  useHotkeys({ ArrowLeft: () => step(-1), ArrowRight: () => step(1) })
   const kills = useMemo(() => killsOf(events), [events])
   const chat = useMemo(() => chatOf(events), [events])
   const frame = frames?.before ?? null
@@ -104,8 +110,12 @@ export function Viewer({ reader, name, onClose }: Props) {
   )
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3 text-sm">
+    <div
+      className={
+        bare ? 'fixed inset-0 z-20 flex flex-col bg-ink' : 'flex h-full min-h-0 flex-col gap-3'
+      }
+    >
+      <div className={bare ? 'hidden' : 'flex flex-wrap items-center gap-3 text-sm'}>
         <strong>{name}</strong>
         <span className="text-slate-400">
           {reader.header.server} · {map?.pretty_name ?? reader.header.map}
@@ -126,7 +136,8 @@ export function Viewer({ reader, name, onClose }: Props) {
         <button
           type="button"
           aria-pressed={board}
-          onClick={() => setBoard((value) => !value)}
+          title={t('board.keys')}
+          onClick={toggleBoard}
           className="rounded border border-line px-3 py-1 hover:border-accent"
         >
           {board ? t('board.hide') : t('board.show')}
@@ -141,23 +152,32 @@ export function Viewer({ reader, name, onClose }: Props) {
       </div>
       {board && <Scoreboard players={frame?.players ?? []} />}
       <div className={board ? 'hidden' : 'flex min-h-0 flex-1 gap-3'}>
-        <MatchMap scene={scene} frame={frame} onSelect={setSelected} onVisible={setVisible} />
-        <aside className="grid w-80 shrink-0 grid-rows-2 gap-3 overflow-hidden">
+        <MatchMap
+          scene={scene}
+          frame={frame}
+          onSelect={setSelected}
+          onVisible={setVisible}
+          bare={bare}
+        />
+        <aside className={bare ? 'hidden' : 'grid w-80 shrink-0 grid-rows-2 gap-3 overflow-hidden'}>
           <KillFeed lines={lastBefore(kills, time, FEED_LINES)} />
           <ChatPanel lines={lastBefore(chat, time, FEED_LINES)} />
         </aside>
       </div>
-      <Timeline
-        duration={duration}
-        time={time}
-        kills={kills}
-        scores={scores}
-        playing={playback.playing}
-        speed={playback.speed}
-        onSeek={setTime}
-        onToggle={playback.toggle}
-        onSpeed={playback.setSpeed}
-      />
+      {!bare && (
+        <Timeline
+          duration={duration}
+          time={time}
+          kills={kills}
+          scores={scores}
+          playing={playback.playing}
+          speed={playback.speed}
+          onSeek={setTime}
+          onStep={step}
+          onToggle={playback.toggle}
+          onSpeed={playback.setSpeed}
+        />
+      )}
     </div>
   )
 }

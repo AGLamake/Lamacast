@@ -39,6 +39,8 @@ interface Props {
   onSelect?: (id: string | null) => void
   /** A player, or the crew of a vehicle, came under the pointer or left it. */
   onHover?: (hover: Hover | null) => void
+  /** Without the zoom buttons. */
+  bare?: boolean
 }
 
 const WHEEL_STEP = 0.0015
@@ -52,7 +54,7 @@ const FOLLOW_ZOOM = 6
  * The map canvas. Camera and drawing live outside React state: React only renders the canvas
  * and the buttons, and a frame is drawn only when something changed and the tab is visible.
  */
-export function MapView({ scene, ref, onFrame, onSelect, onHover }: Props) {
+export function MapView({ scene, ref, onFrame, onSelect, onHover, bare = false }: Props) {
   const { t } = useTranslation()
   const canvas = useRef<HTMLCanvasElement>(null)
   const sceneRef = useRef(scene)
@@ -265,7 +267,7 @@ export function MapView({ scene, ref, onFrame, onSelect, onHover }: Props) {
         }}
         onDoubleClick={recenter}
       />
-      <div className="absolute right-3 top-3 flex flex-col gap-1">
+      <div className={bare ? 'hidden' : 'absolute right-3 top-3 flex flex-col gap-1'}>
         <MapButton label={t('map.zoomIn')} onClick={() => zoomBy(BUTTON_STEP)}>
           +
         </MapButton>

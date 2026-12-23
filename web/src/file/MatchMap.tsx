@@ -14,10 +14,12 @@ interface Props {
   frame: Frame | null
   onSelect: (id: string | null) => void
   onVisible: (visible: Visible) => void
+  /** Only the map, with nothing over it but the tooltip. */
+  bare?: boolean
 }
 
 /** The map of a match with everything that lies over it: layers, score, search and players. */
-export function MatchMap({ scene, frame, onSelect, onVisible }: Props) {
+export function MatchMap({ scene, frame, onSelect, onVisible, bare = false }: Props) {
   const map = useRef<MapHandle>(null)
   const [hover, setHover] = useState<Hover | null>(null)
   const players = frame?.players ?? []
@@ -26,17 +28,21 @@ export function MatchMap({ scene, frame, onSelect, onVisible }: Props) {
 
   return (
     <div className="relative min-w-0 flex-1 overflow-hidden">
-      <MapView ref={map} scene={scene} onSelect={onSelect} onHover={setHover} />
-      <LayerToggles visible={scene.visible} onChange={onVisible} />
-      {frame && <MatchBar session={frame.session} />}
-      <PlayerSearch
-        players={players}
-        onPick={(id) => {
-          onSelect(id)
-          map.current?.follow()
-        }}
-      />
-      {selected && (
+      <MapView ref={map} scene={scene} onSelect={onSelect} onHover={setHover} bare={bare} />
+      {!bare && (
+        <>
+          <LayerToggles visible={scene.visible} onChange={onVisible} />
+          {frame && <MatchBar session={frame.session} />}
+          <PlayerSearch
+            players={players}
+            onPick={(id) => {
+              onSelect(id)
+              map.current?.follow()
+            }}
+          />
+        </>
+      )}
+      {!bare && selected && (
         <PlayerCard
           player={selected}
           onFollow={() => map.current?.follow()}

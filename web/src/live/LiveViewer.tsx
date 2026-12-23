@@ -10,6 +10,7 @@ import { ChatPanel } from '../panels/ChatPanel'
 import { KillFeed } from '../panels/KillFeed'
 import { Scoreboard } from '../panels/Scoreboard'
 import { chatOf, killsOf, lastBefore } from '../panels/feed'
+import { usePanels } from '../panels/usePanels'
 import { shownTime, type StreamState } from './stream'
 import { useNow, useStream, type OpenSocket } from './useStream'
 
@@ -56,7 +57,7 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
   const now = useNow(state.status === 'streaming')
   const [selected, setSelected] = useState<string | null>(null)
   const [visible, setVisible] = useState<Visible>(ALL_VISIBLE)
-  const [board, setBoard] = useState(false)
+  const { board, bare, toggleBoard } = usePanels()
   const icons = useIcons()
 
   const { before, latest } = state
@@ -75,8 +76,12 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
   )
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3 text-sm">
+    <div
+      className={
+        bare ? 'fixed inset-0 z-20 flex flex-col bg-ink' : 'flex h-full min-h-0 flex-col gap-3'
+      }
+    >
+      <div className={bare ? 'hidden' : 'flex flex-wrap items-center gap-3 text-sm'}>
         <StatusLine state={state} onRetry={retry} />
         {latest && (
           <span className="text-slate-400">
@@ -88,7 +93,8 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
         <button
           type="button"
           aria-pressed={board}
-          onClick={() => setBoard((value) => !value)}
+          title={t('board.keys')}
+          onClick={toggleBoard}
           className="rounded border border-line px-3 py-1 hover:border-accent"
         >
           {board ? t('board.hide') : t('board.show')}
@@ -103,8 +109,14 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
       </div>
       {board && <Scoreboard players={latest?.players ?? []} />}
       <div className={board ? 'hidden' : 'flex min-h-0 flex-1 gap-3'}>
-        <MatchMap scene={scene} frame={latest} onSelect={setSelected} onVisible={setVisible} />
-        <aside className="grid w-80 shrink-0 grid-rows-2 gap-3 overflow-hidden">
+        <MatchMap
+          scene={scene}
+          frame={latest}
+          onSelect={setSelected}
+          onVisible={setVisible}
+          bare={bare}
+        />
+        <aside className={bare ? 'hidden' : 'grid w-80 shrink-0 grid-rows-2 gap-3 overflow-hidden'}>
           <KillFeed lines={lastBefore(kills, time, FEED_LINES)} />
           <ChatPanel lines={lastBefore(chat, time, FEED_LINES)} />
         </aside>

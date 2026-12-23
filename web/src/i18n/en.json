@@ -84,6 +84,7 @@
     "title": "Scoreboard",
     "show": "Scoreboard",
     "hide": "Map",
+    "keys": "Tab: scoreboard, H: only the map",
     "allies": "Allies",
     "axis": "Axis",
     "noSquad": "No squad",
@@ -102,6 +103,8 @@
   "replay": {
     "play": "Play",
     "pause": "Pause",
+    "back": "Back 10 seconds",
+    "forward": "Forward 10 seconds",
     "speed": "Speed",
     "kills": "Kills: {{count}}",
     "teamKills": "team kills: {{count}}",
