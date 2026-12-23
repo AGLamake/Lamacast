@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { findWeapon } from '../catalog'
 import { weaponName } from '../catalog/names'
+import { Newest } from './Newest'
 import { clock } from './clock'
-import type { KillLine, Who } from './feed'
+import { type KillLine, type Who, lineKeys } from './feed'
 import { weaponIcon } from './weaponIcons'
 
 const SIDE_TEXT: Record<Who['side'], string> = {
@@ -18,13 +19,14 @@ export function PlayerName({ who }: { who: Who }) {
 /** The latest kills up to the shown moment, newest at the bottom, with the weapon of each. */
 export function KillFeed({ lines }: { lines: readonly KillLine[] }) {
   const { t } = useTranslation()
+  const keys = lineKeys(lines)
   return (
     <section aria-label={t('panels.kills')} className="flex min-h-0 flex-col gap-1">
       <h2 className="text-sm font-semibold text-slate-300">{t('panels.kills')}</h2>
-      <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto text-sm">
+      <Newest>
         {lines.length === 0 && <li className="text-slate-500">{t('panels.noKills')}</li>}
         {lines.map((line, index) => (
-          <li key={`${line.t}-${index}`} className="flex flex-wrap items-baseline gap-x-1.5">
+          <li key={keys[index]} className="flex flex-wrap items-baseline gap-x-1.5">
             <span className="tabular-nums text-slate-500">{clock(line.t)}</span>
             <PlayerName who={line.killer} />
             <Weapon id={line.weapon} />
@@ -36,7 +38,7 @@ export function KillFeed({ lines }: { lines: readonly KillLine[] }) {
             )}
           </li>
         ))}
-      </ul>
+      </Newest>
     </section>
   )
 }

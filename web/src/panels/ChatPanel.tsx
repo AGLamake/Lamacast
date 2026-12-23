@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PlayerName } from './KillFeed'
+import { Newest } from './Newest'
 import { clock } from './clock'
-import type { AdminLine, ChatLine, Channel } from './feed'
+import { type AdminLine, type ChatLine, type Channel, lineKeys } from './feed'
 
 type Filter = 'all' | Channel
 const FILTERS: Filter[] = ['all', 'team', 'unit']
@@ -14,6 +15,7 @@ export function ChatPanel({ lines }: { lines: readonly (ChatLine | AdminLine)[] 
   const adminText = ({ action, reason }: AdminLine) =>
     t(`panels.admin.${action}`) + (reason && ` (${reason})`)
   const shown = filter === 'all' ? lines : lines.filter((line) => line.channel === filter)
+  const keys = lineKeys(shown)
 
   return (
     <section aria-label={t('panels.chat')} className="flex min-h-0 flex-col gap-1">
@@ -36,11 +38,11 @@ export function ChatPanel({ lines }: { lines: readonly (ChatLine | AdminLine)[] 
           ))}
         </div>
       </div>
-      <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto text-sm">
+      <Newest>
         {shown.length === 0 && <li className="text-slate-500">{t('panels.noChat')}</li>}
         {shown.map((line, index) => (
           <li
-            key={`${line.t}-${index}`}
+            key={keys[index]}
             className={`break-words ${line.channel === 'admin' ? 'border-l-2 border-amber-400 pl-2 text-amber-400' : ''}`}
           >
             <span className="tabular-nums text-slate-500">{clock(line.t)}</span>{' '}
@@ -51,7 +53,7 @@ export function ChatPanel({ lines }: { lines: readonly (ChatLine | AdminLine)[] 
             {line.channel === 'admin' ? adminText(line) : line.text}
           </li>
         ))}
-      </ul>
+      </Newest>
     </section>
   )
 }

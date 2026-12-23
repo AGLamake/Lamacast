@@ -99,3 +99,15 @@ export function lastBefore<T extends { t: number }>(
   while (end > 0 && lines[end - 1].t > t) end--
   return lines.slice(Math.max(0, end - limit), end)
 }
+
+/**
+ * A key for each line that stays the same while older lines leave the list: its time and its place,
+ * counted from the end, among the lines of that moment.
+ */
+export function lineKeys(lines: readonly { t: number }[]): string[] {
+  return lines.map(({ t }, index) => {
+    let after = 0
+    while (lines[index + after + 1]?.t === t) after++
+    return `${t}-${after}`
+  })
+}

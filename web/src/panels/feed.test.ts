@@ -1,5 +1,5 @@
 import type { RecordedEvent } from '../recording'
-import { chatOf, killsOf, lastBefore } from './feed'
+import { chatOf, killsOf, lastBefore, lineKeys } from './feed'
 
 const who = (id: string, side = 'allies') => ({ id, name: `P${id}`, side })
 const kill = (t: number, over: Record<string, unknown> = {}): RecordedEvent => ({
@@ -94,5 +94,15 @@ describe('lastBefore', () => {
 
   it('shows everything at the end', () => {
     expect(lastBefore(lines, 99, 99)).toHaveLength(5)
+  })
+})
+
+describe('lineKeys', () => {
+  it('gives every line its own key and keeps it when older lines leave', () => {
+    const lines = [{ t: 1 }, { t: 2 }, { t: 2 }, { t: 2 }, { t: 3 }]
+    const keys = lineKeys(lines)
+    expect(new Set(keys).size).toBe(5)
+    expect(lineKeys(lines.slice(2))).toEqual(keys.slice(2))
+    expect(lineKeys([...lines, { t: 4 }]).slice(0, 5)).toEqual(keys)
   })
 })
