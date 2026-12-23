@@ -190,7 +190,7 @@ class StreamServer:
 
     async def _feed(self, connection: ServerConnection, hub: StreamHub) -> None:
         try:
-            await connection.send(protocol.hello(self._source))
+            await connection.send(protocol.hello(self._source, hub.view_name))
             while not await self._send_from_snapshot(connection, hub):
                 log.info("client fell behind, sending a snapshot")
             await connection.send(protocol.end(hub.reason))

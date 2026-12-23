@@ -77,12 +77,15 @@ end               then the server closes the connection
 The first message on every connection.
 
 ```json
-{"type": "hello", "protocol": 1, "app": "0.1.0", "source": "live"}
+{"type": "hello", "protocol": 1, "app": "0.1.0", "source": "live", "view": "admin"}
 ```
 
 - `protocol` — version of this protocol. A client that does not know it should say so and close.
 - `app` — version of Lamacast that sends the stream.
 - `source` — `live` for a game server, `replay` for a recording.
+- `view` — what the stream shows: `admin` for everything, `public` or `team` for the streams of
+  `--public` and `--team-of`. The minimap overlay draws a live stream only if it is `public` or
+  `team`.
 
 ### update
 

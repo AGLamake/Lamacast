@@ -38,6 +38,10 @@ class StreamHub:
         self.ended = False
 
     @property
+    def view_name(self) -> str:
+        return self._view.name
+
+    @property
     def reason(self) -> str:
         """Why the session ended: match, stopped or error."""
         return self._session.reason or "error"

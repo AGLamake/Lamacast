@@ -59,16 +59,36 @@ between updates.
 browser source in OBS: `?overlay=kills&stream=ws://127.0.0.1:7790/stream&lines=5&align=left`. It connects
 again by itself, and it keeps `#token=` in the address, because OBS reloads the page from there.
 
-| Parameter | Usual | Meaning |
-|---|---|---|
-| `lines` | 6 | most kills shown, 1 to 30 |
-| `seconds` | 10 | how long a kill stays; 0 keeps it until newer ones push it out |
-| `size` | 20 | text size in pixels, 8 to 100 |
-| `align` | `right` | `left` or `right` |
-| `weapon` | `icon` | `icon`, `name` or `both` |
-| `plate` | 60 | darkness of the plate under a line, 0 to 100 |
-| `allies`, `axis` | `4da3ff`, `ff6a5c` | colours of the sides, without `#` |
-| `lang` | the browser's | `en` or `ru`, for the names of weapons |
+| Parameter        | Usual              | Meaning                                                        |
+| ---------------- | ------------------ | -------------------------------------------------------------- |
+| `lines`          | 6                  | most kills shown, 1 to 30                                      |
+| `seconds`        | 10                 | how long a kill stays; 0 keeps it until newer ones push it out |
+| `size`           | 20                 | text size in pixels, 8 to 100                                  |
+| `align`          | `right`            | `left` or `right`                                              |
+| `weapon`         | `icon`             | `icon`, `name` or `both`                                       |
+| `plate`          | 60                 | darkness of the plate under a line, 0 to 100                   |
+| `allies`, `axis` | `4da3ff`, `ff6a5c` | colours of the sides, without `#`                              |
+| `lang`           | the browser's      | `en` or `ru`, for the names of weapons                         |
+
+## Minimap overlay
+
+`?overlay=map` shows only the map on a transparent page, as large as the browser source. It connects and
+keeps the token like the kill feed does.
+
+A live stream has to be cut by the server, or the overlay shows a notice instead of the map:
+
+- `lamacast serve ... --team-of PLAYER_ID`: the team of the streamer, without delay;
+- `lamacast serve ... --public [MINUTES]`: both teams, 3 minutes late at least, for casters.
+
+A recording (`lamacast serve --replay`) is shown as it is. Keep in mind that the minimap of your own team
+on a broadcast is seen by the enemy who watches it: without a delay on the broadcast itself it helps them.
+
+| Parameter        | Usual              | Meaning                                                                                                         |
+| ---------------- | ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `hide`           | nothing            | layers to leave out, separated by commas: `territory`, `points`, `players`, `garrisons`, `outposts`, `vehicles` |
+| `opacity`        | 100                | how solid the map is, 10 to 100                                                                                 |
+| `allies`, `axis` | `4da3ff`, `ff6a5c` | colours of the sides, without `#`                                                                               |
+| `lang`           | the browser's      | `en` or `ru`, for the names of points                                                                           |
 
 ## In the desktop app
 

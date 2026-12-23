@@ -9,12 +9,15 @@ import type { Json } from '../recording/types'
 export const PROTOCOL_VERSION = 1
 
 export type Source = 'live' | 'replay'
+/** What the server cuts out of the stream; `admin` is all of it. */
+export type StreamView = 'admin' | 'public' | 'team'
 export type Status = 'connecting' | 'streaming' | 'ended' | 'lost' | 'version'
 
 /** What the view holds of a stream: the last two frames, the events and the spawn points. */
 export interface StreamState {
   status: Status
   source: Source | null
+  view: StreamView | null
   before: Frame | null
   latest: Frame | null
   /** When the latest frame arrived, in `performance.now()` milliseconds. */
@@ -32,6 +35,7 @@ export interface StreamState {
 export const INITIAL: StreamState = {
   status: 'connecting',
   source: null,
+  view: null,
   before: null,
   latest: null,
   arrived: 0,
@@ -41,6 +45,11 @@ export const INITIAL: StreamState = {
   spawns: [],
   activePoints: UNKNOWN,
   reason: null,
+}
+
+/** An older server does not say, so nothing is taken to have been cut. */
+function viewOf(value: unknown): StreamView {
+  return value === 'public' || value === 'team' ? value : 'admin'
 }
 
 function spawnOf(row: Json): Spawn[] {
@@ -78,6 +87,7 @@ export function receive(state: StreamState, message: Json, now: number): StreamS
         ...state,
         status: 'streaming',
         source: message.source === 'replay' ? 'replay' : 'live',
+        view: viewOf(message.view),
       }
     case 'snapshot': {
       const frame = message.frame as Frame

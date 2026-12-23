@@ -17,9 +17,15 @@ def encode(message: Json) -> str:
     return json.dumps(message, ensure_ascii=False, separators=(",", ":"))
 
 
-def hello(source: str) -> str:
+def hello(source: str, view: str) -> str:
     return encode(
-        {"type": "hello", "protocol": PROTOCOL_VERSION, "app": __version__, "source": source}
+        {
+            "type": "hello",
+            "protocol": PROTOCOL_VERSION,
+            "app": __version__,
+            "source": source,
+            "view": view,
+        }
     )
 
 

@@ -252,7 +252,13 @@ def test_serve_streams_a_recording_to_the_end(capsys: pytest.CaptureFixture[str]
         return messages
 
     messages = asyncio.run(go())
-    assert messages[0] == {"type": "hello", "protocol": 1, "app": "0.1.0", "source": "replay"}
+    assert messages[0] == {
+        "type": "hello",
+        "protocol": 1,
+        "app": "0.1.0",
+        "source": "replay",
+        "view": "admin",
+    }
     assert messages[-1] == {"type": "end", "reason": "match"}
     assert messages[-2]["frame"]["t"] == 5 * SECOND
 

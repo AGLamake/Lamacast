@@ -54,6 +54,11 @@ class View(Protocol):
     """What clients of a hub may see."""
 
     @property
+    def name(self) -> str:
+        """The kind of view, told to clients: admin, public or team."""
+        ...
+
+    @property
     def delay(self) -> float:
         """Seconds to hold every update before clients get it."""
         ...
@@ -66,6 +71,7 @@ class View(Protocol):
 class AdminView:
     """Everything, at once."""
 
+    name = "admin"
     delay = 0.0
 
     def show(self, update: Update) -> Update:
@@ -74,6 +80,8 @@ class AdminView:
 
 class PublicView:
     """Both teams, minutes late, without spawn points, chat, admin actions and player ids."""
+
+    name = "public"
 
     def __init__(self, delay: float = PUBLIC_DELAY) -> None:
         if not MIN_PUBLIC_DELAY <= delay <= MAX_PUBLIC_DELAY:
@@ -105,6 +113,7 @@ class TeamView:
     player is not on the server or has no team, no team is shown.
     """
 
+    name = "team"
     delay = 0.0
 
     def __init__(self, player_id: str) -> None:

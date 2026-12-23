@@ -42,7 +42,7 @@ from lamacast.service import (
     View,
     protocol,
 )
-from lamacast.service.views import OPEN_EVENTS, TEAM_EVENTS
+from lamacast.service.views import OPEN_EVENTS, TEAM_EVENTS, AdminView
 from tests.test_stream import QueueSource, Stream, decode, until
 
 ALLY = "76561190000000001"
@@ -188,6 +188,8 @@ def test_events_that_others_see_have_no_fields_nobody_thought_about() -> None:
 class Late:
     """Everything, a moment later."""
 
+    name = "admin"
+
     def __init__(self, delay: float) -> None:
         self.delay = delay
 
@@ -317,3 +319,10 @@ def test_serve_takes_the_view_from_the_command_line(
     with pytest.raises(SystemExit):
         cli.main(["serve", "--replay", "m.lcast", "--public", "1"])
     assert "3 to 60 minutes" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("view", "name"), [(AdminView(), "admin"), (PublicView(), "public"), (TeamView("1"), "team")]
+)
+def test_a_hub_tells_what_its_view_shows(view: View, name: str) -> None:
+    assert StreamHub(Stream().session, view=view).view_name == name

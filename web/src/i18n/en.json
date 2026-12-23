@@ -122,6 +122,9 @@
     "exporting": "Preparing…",
     "hint": "The full match log as a text file, in your time zone"
   },
+  "overlay": {
+    "fullStream": "The minimap does not show a stream with everything on it. Start the stream with --team-of or --public."
+  },
   "live": {
     "live": "LIVE",
     "replay": "REPLAY",

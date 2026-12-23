@@ -1,5 +1,5 @@
 import { LANGUAGES, type Language } from '../i18n'
-import { SIDE_COLORS } from '../map/scene'
+import { ALL_VISIBLE, type Colors, SIDE_COLORS, type Visible } from '../map/scene'
 
 /** How a kill feed overlay looks; every part of it is a parameter of the link. */
 export interface KillOptions {
@@ -49,7 +49,34 @@ export function killOptions(search: string): KillOptions {
   }
 }
 
+/** How a minimap overlay looks. Its size is that of the browser source. */
+export interface MapOptions {
+  visible: Visible
+  colors: Colors
+  /** How solid the whole map is, in percent. */
+  opacity: number
+  lang: Language | null
+}
+
+/** Everything but the layers named in `hide=`, separated by commas. */
+function shownLayers(params: URLSearchParams): Visible {
+  const hidden = (params.get('hide') ?? '').split(',')
+  const layers = Object.keys(ALL_VISIBLE).map((layer) => [layer, !hidden.includes(layer)])
+  return Object.fromEntries(layers) as unknown as Visible
+}
+
+export function mapOptions(search: string): MapOptions {
+  const params = new URLSearchParams(search)
+  return {
+    visible: shownLayers(params),
+    colors: { allies: color(params, 'allies'), axis: color(params, 'axis') },
+    opacity: number(params, 'opacity', 100, 10, 100),
+    lang: choice(params, 'lang', LANGUAGES),
+  }
+}
+
 /** Which overlay the page was opened as, if any. */
-export function overlayKind(search: string): 'kills' | null {
-  return new URLSearchParams(search).get('overlay') === 'kills' ? 'kills' : null
+export function overlayKind(search: string): 'kills' | 'map' | null {
+  const kind = new URLSearchParams(search).get('overlay')
+  return kind === 'kills' || kind === 'map' ? kind : null
 }

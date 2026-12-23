@@ -2,7 +2,8 @@ import { act, render, screen } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '../i18n'
 import { KillOverlay } from './KillOverlay'
-import { killOptions, overlayKind } from './options'
+import { MapOverlay } from './MapOverlay'
+import { killOptions, mapOptions, overlayKind } from './options'
 
 class FakeSocket {
   static opened: FakeSocket[] = []
@@ -81,6 +82,7 @@ describe('killOptions', () => {
 
   it('knows its own kind only', () => {
     expect(overlayKind('?overlay=kills&live')).toBe('kills')
+    expect(overlayKind('?overlay=map&live')).toBe('map')
     expect(overlayKind('?live')).toBeNull()
   })
 })
@@ -111,5 +113,50 @@ describe('KillOverlay', () => {
     expect(FakeSocket.opened).toHaveLength(1)
     act(() => vi.advanceTimersByTime(3000))
     expect(FakeSocket.opened).toHaveLength(2)
+  })
+})
+
+function showMap(hello: object, search = '') {
+  const view = render(
+    <I18nextProvider i18n={i18n}>
+      <MapOverlay url={URL_} options={mapOptions(search)} open={open} />
+    </I18nextProvider>,
+  )
+  const socket = FakeSocket.opened.at(-1)!
+  socket.send({ type: 'hello', protocol: 1, ...hello })
+  const frame = { t: 0, session: { map: 'foy_warfare' }, players: [] }
+  socket.send({ type: 'snapshot', frame, events: [] })
+  return view
+}
+
+describe('mapOptions', () => {
+  it('shows every layer unless the link hides it', () => {
+    expect(Object.values(mapOptions('').visible)).not.toContain(false)
+    expect(mapOptions('?hide=garrisons,points,nonsense&opacity=1')).toMatchObject({
+      visible: { garrisons: false, points: false, players: true },
+      opacity: 10,
+    })
+  })
+})
+
+describe('MapOverlay', () => {
+  it.each([
+    { source: 'live', view: 'team' },
+    { source: 'live', view: 'public' },
+    { source: 'replay', view: 'admin' },
+  ])('draws the map of a $source stream with the $view view', (hello) => {
+    const { container } = showMap(hello)
+    expect(container.querySelector('canvas')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    { source: 'live', view: 'admin' },
+    // An older server does not tell what it sends.
+    { source: 'live' },
+  ])('never draws a live stream of everything', (hello) => {
+    const { container } = showMap(hello)
+    expect(container.querySelector('canvas')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
   })
 })

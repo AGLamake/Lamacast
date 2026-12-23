@@ -1,13 +1,12 @@
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { findWeapon } from '../catalog'
 import { weaponName } from '../catalog/names'
-import { type OpenSocket, useStream } from '../live/useStream'
+import type { OpenSocket } from '../live/useStream'
 import { type KillLine, type Who, killsOf, lastBefore, lineKeys } from '../panels/feed'
 import { weaponIcon } from '../panels/weaponIcons'
 import type { KillOptions } from './options'
-
-const RETRY_MS = 3000
+import { useOverlayStream } from './useOverlayStream'
 
 interface Props {
   url: URL
@@ -16,28 +15,12 @@ interface Props {
 }
 
 /**
- * The kill feed alone on a transparent page, for a browser source in OBS. Nobody is there to press
- * a button, so it connects again by itself and says nothing when there is no stream.
+ * The kill feed alone on a transparent page, for a browser source in OBS. It says nothing when there
+ * is no stream.
  */
 export function KillOverlay({ url, options, open }: Props) {
-  const { i18n } = useTranslation()
-  const { state, retry } = useStream(url, open)
-  const { status, latest, events } = state
-  const { lang, lines, seconds, size, align } = options
-
-  useEffect(() => {
-    if (lang) void i18n.changeLanguage(lang)
-  }, [i18n, lang])
-
-  useEffect(() => {
-    document.body.style.backgroundColor = 'transparent'
-  }, [])
-
-  useEffect(() => {
-    if (status !== 'lost' && status !== 'ended') return
-    const timer = setTimeout(retry, RETRY_MS)
-    return () => clearTimeout(timer)
-  }, [status, retry])
+  const { latest, events } = useOverlayStream(url, options.lang, open)
+  const { lines, seconds, size, align } = options
 
   const kills = useMemo(() => killsOf(events), [events])
   const now = latest?.t ?? 0

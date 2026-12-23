@@ -1,20 +1,16 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { findLayer, findMap } from '../catalog'
 import { mapName } from '../catalog/names'
-import { fadingAt } from '../file/deaths'
 import { MatchMap } from '../file/MatchMap'
-import { sceneBetween } from '../file/view'
 import { useDisplay } from '../map/display'
-import { useIcons } from '../map/useIcons'
-import { useMapImage } from '../map/useMapImage'
 import { ChatPanel } from '../panels/ChatPanel'
 import { KillFeed } from '../panels/KillFeed'
 import { Scoreboard } from '../panels/Scoreboard'
 import { chatOf, killsOf, lastBefore } from '../panels/feed'
 import { usePanels } from '../panels/usePanels'
-import { shownTime, type StreamState } from './stream'
-import { useNow, useStream, type OpenSocket } from './useStream'
+import type { StreamState } from './stream'
+import { useLiveScene } from './useLiveScene'
+import { useStream, type OpenSocket } from './useStream'
 
 const FEED_LINES = 30
 
@@ -57,50 +53,13 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
   const { t, i18n } = useTranslation()
   const { language } = i18n
   const { state, retry } = useStream(url, open)
-  const now = useNow(state.status === 'streaming')
   const [selected, setSelected] = useState<string | null>(null)
   const [display, setDisplay] = useDisplay()
   const { root, layout, board, bare, mapOnly, toggleBoard, toggleFull } = usePanels()
-  const icons = useIcons()
-
-  const { before, latest } = state
-  const frames = useMemo(
-    () => (before && latest ? { before, after: latest } : null),
-    [before, latest],
-  )
-  const streaming = state.status === 'streaming'
-  const time = streaming ? shownTime(state, now) : (latest?.t ?? 0)
-  const map = latest ? findMap(findLayer(latest.session.map)?.map ?? '') : undefined
-  const image = useMapImage(map)
+  const { scene, time } = useLiveScene(state, { selected, language, ...display })
+  const { latest } = state
   const kills = useMemo(() => killsOf(state.events), [state.events])
   const chat = useMemo(() => chatOf(state.events), [state.events])
-  const scene = useMemo(
-    () =>
-      sceneBetween(frames, time, {
-        image,
-        icons,
-        selected,
-        language,
-        spawns: state.spawns,
-        activePoints: state.activePoints,
-        // Time stands still once the stream is over, and nothing would fade any more.
-        deaths: streaming ? fadingAt(state.deaths, time) : [],
-        ...display,
-      }),
-    [
-      frames,
-      time,
-      streaming,
-      image,
-      icons,
-      selected,
-      language,
-      state.spawns,
-      state.activePoints,
-      state.deaths,
-      display,
-    ],
-  )
 
   return (
     <div ref={root} className={layout}>

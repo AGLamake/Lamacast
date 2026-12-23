@@ -148,7 +148,7 @@ def test_analysis_results_become_plain_data() -> None:
 
 
 def test_hello_names_the_protocol_and_the_source() -> None:
-    message = decode(protocol.hello("replay"))
+    message = decode(protocol.hello("replay", "team"))
     assert message["type"] == "hello"
     assert message["protocol"] == protocol.PROTOCOL_VERSION
     assert message["source"] == "replay"

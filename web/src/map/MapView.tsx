@@ -41,6 +41,8 @@ interface Props {
   onHover?: (hover: Hover | null) => void
   /** Without the zoom buttons. */
   bare?: boolean
+  /** Without the frame and the ground behind the map, to lay it over something else. */
+  transparent?: boolean
   /** Adds a button for the full screen. */
   onFullscreen?: () => void
 }
@@ -63,6 +65,7 @@ export function MapView({
   onSelect,
   onHover,
   bare = false,
+  transparent = false,
   onFullscreen,
 }: Props) {
   const { t } = useTranslation()
@@ -223,7 +226,11 @@ export function MapView({
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden rounded border border-line bg-panel">
+    <div
+      className={`relative h-full w-full overflow-hidden ${
+        transparent ? '' : 'rounded border border-line bg-panel'
+      }`}
+    >
       <canvas
         ref={canvas}
         className="block h-full w-full cursor-grab touch-none active:cursor-grabbing"
