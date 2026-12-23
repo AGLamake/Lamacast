@@ -99,7 +99,7 @@ export function MapView({
 
   function recenter() {
     following.current = null
-    update((_, size) => centeredCamera(size))
+    update((_, size) => centeredCamera(size, sceneRef.current.orientation))
   }
 
   function follow() {
@@ -156,7 +156,10 @@ export function MapView({
   useEffect(() => {
     if (scene.selected !== sceneRef.current.selected)
       following.current = scene.selected === null ? null : FOLLOW_ZOOM
+    const turned = scene.orientation !== sceneRef.current.orientation
     sceneRef.current = scene
+    if (turned && camera.current)
+      camera.current = centeredCamera(viewport.current, scene.orientation)
     invalidate()
   }, [scene])
 
@@ -184,7 +187,9 @@ export function MapView({
       element!.height = Math.max(1, Math.round(size.height * ratio))
       const first = camera.current === null
       viewport.current = size
-      camera.current = first ? centeredCamera(size) : limit(camera.current!, size)
+      camera.current = first
+        ? centeredCamera(size, sceneRef.current.orientation)
+        : limit(camera.current!, size)
       invalidate()
     }
 

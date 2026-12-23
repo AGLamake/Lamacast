@@ -1,7 +1,15 @@
 /** The camera of the tactical map: where it looks and how many screen pixels one world cm takes. */
 
-/** The playable square is 2 km across, centred on the origin. */
+/** The square of the map picture is 2 km across, centred on the origin. */
 export const WORLD_LIMIT = 100_000
+
+export type Orientation = 'horizontal' | 'vertical'
+
+/** Half the size of the part people play on: a band across the square, six cells of ten wide. */
+export function playable(orientation: Orientation): { x: number; y: number } {
+  const across = WORLD_LIMIT * 0.6
+  return orientation === 'vertical' ? { x: across, y: WORLD_LIMIT } : { x: WORLD_LIMIT, y: across }
+}
 
 export interface Viewport {
   width: number
@@ -19,13 +27,19 @@ export interface Camera {
 const MIN_ZOOM = 0.8
 const MAX_ZOOM = 24
 
-/** The scale at which the whole map just fits. */
+/** The scale at which the whole square just fits; zoom levels are counted from it. */
 export function fitScale(viewport: Viewport): number {
   return Math.min(viewport.width, viewport.height) / (2 * WORLD_LIMIT)
 }
 
-export function centeredCamera(viewport: Viewport): Camera {
-  return { x: 0, y: 0, scale: fitScale(viewport) }
+/** The playable band as large as it fits. */
+export function centeredCamera(
+  viewport: Viewport,
+  orientation: Orientation = 'horizontal',
+): Camera {
+  const half = playable(orientation)
+  const scale = Math.min(viewport.width / (2 * half.x), viewport.height / (2 * half.y))
+  return { x: 0, y: 0, scale }
 }
 
 export function toScreen(
@@ -94,7 +108,7 @@ export function zoomAt(
   )
 }
 
-/** How much zoom there is compared with the whole map in view; 1 means the whole map. */
+/** How much zoom there is compared with the whole square in view; 1 means the whole square. */
 export function zoomLevel(camera: Camera, viewport: Viewport): number {
   return camera.scale / fitScale(viewport)
 }

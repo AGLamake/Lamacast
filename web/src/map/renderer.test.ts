@@ -68,11 +68,21 @@ describe('drawMap', () => {
     expect(ctx.clears).toBe(1)
   })
 
-  it('puts the picture over the whole map', () => {
+  it('lays the picture out over the whole square', () => {
     const ctx = new RecordingCtx()
     const image = {} as CanvasImageSource
     drawMap(ctx, viewport, centeredCamera(viewport), scene({ image }))
     expect(ctx.images).toEqual([{ x: 0, y: 0, w: 1000, h: 1000 }])
+  })
+
+  it('cuts the picture to the squares people play on', () => {
+    const cut = (orientation: Scene['orientation']) => {
+      const ctx = new RecordingCtx()
+      drawMap(ctx, viewport, centeredCamera(viewport), scene({ orientation }))
+      return ctx.cut
+    }
+    expect(cut('horizontal')).toEqual({ x: 0, y: 200, w: 1000, h: 600 })
+    expect(cut('vertical')).toEqual({ x: 200, y: 0, w: 600, h: 1000 })
   })
 
   it('draws a player marker for each player on the screen and skips those outside', () => {

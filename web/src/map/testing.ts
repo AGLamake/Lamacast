@@ -19,6 +19,8 @@ export class RecordingCtx implements Ctx {
   strokes: { color: string; alpha: number }[] = []
   fills: string[] = []
   clears = 0
+  /** What the picture was cut to. */
+  cut: { x: number; y: number; w: number; h: number } | null = null
 
   save(): void {}
   restore(): void {}
@@ -29,6 +31,10 @@ export class RecordingCtx implements Ctx {
     this.rects.push({ x, y, w, h, color: String(this.fillStyle) })
   }
   beginPath(): void {}
+  rect(x: number, y: number, w: number, h: number): void {
+    this.cut = { x, y, w, h }
+  }
+  clip(): void {}
   moveTo(): void {}
   lineTo(): void {
     this.lines++
