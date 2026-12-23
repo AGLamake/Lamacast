@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import type { StreamState } from '../live/stream'
 import { useLiveScene } from '../live/useLiveScene'
 import type { OpenSocket } from '../live/useStream'
 import { MapView } from '../map/MapView'
+import { givesAway } from './ghosting'
 import type { MapOptions } from './options'
 import { useOverlayStream } from './useOverlayStream'
 
@@ -10,14 +10,6 @@ interface Props {
   url: URL
   options: MapOptions
   open?: OpenSocket
-}
-
-/**
- * The rule against ghosting: a live stream with both teams as they are now is never drawn, as
- * whoever watches the broadcast would see it too. The server cuts the streams it may draw.
- */
-function givesAway({ source, view }: StreamState): boolean {
-  return source === 'live' && view === 'admin'
 }
 
 /** The map alone on a transparent page, for a browser source in OBS. */

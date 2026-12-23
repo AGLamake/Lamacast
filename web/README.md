@@ -99,6 +99,17 @@ on a broadcast is seen by the enemy who watches it: without a delay on the broad
 | `allies`, `axis` | `4da3ff`, `ff6a5c` | colours of the sides, without `#`                                                                               |
 | `lang`           | the browser's      | `en` or `ru`, for the names of points                                                                           |
 
+## Setting up an overlay
+
+The button "OBS overlays" in the app, or `?setup` on the page, builds the link of an overlay: choose the
+look and the size of the browser source, check the preview and copy. The preview is the overlay page
+itself, with a made up match (`?overlay=...&sample`) or with the stream of the link. The stream is the one
+of the app, or the address `lamacast serve` prints; start that with `--allow-origin` for the app's address.
+
+A link from the app works until the app is closed, since its token is new on every start. It opens the
+whole app to whoever can reach this computer's port with it, so keep it to yourself. The app sends
+everything, so there is no minimap link for its own stream.
+
 ## In the desktop app
 
 The app window opens the page with `?app#token=...`. The page then shows the saved servers and

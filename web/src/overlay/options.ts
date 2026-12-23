@@ -49,6 +49,21 @@ export function killOptions(search: string): KillOptions {
   }
 }
 
+/** The options that differ from the usual ones; the language is always told, OBS has its own. */
+function differing(chosen: object, usual: object): URLSearchParams {
+  const query = new URLSearchParams()
+  for (const [name, value] of Object.entries(chosen)) {
+    if (value === null || value === (usual as Record<string, unknown>)[name]) continue
+    query.set(name, String(value).replace(/^#/, ''))
+  }
+  return query
+}
+
+/** The other way round from `killOptions`. */
+export function killQuery(options: KillOptions): URLSearchParams {
+  return differing(options, killOptions(''))
+}
+
 /** How a minimap overlay looks. Its size is that of the browser source. */
 export interface MapOptions {
   visible: Visible
@@ -75,8 +90,17 @@ export function mapOptions(search: string): MapOptions {
   }
 }
 
+/** The other way round from `mapOptions`. */
+export function mapQuery({ visible, colors, opacity, lang }: MapOptions): URLSearchParams {
+  const hidden = Object.entries(visible).flatMap(([layer, shown]) => (shown ? [] : [layer]))
+  const usual = { hide: '', opacity: 100, ...SIDE_COLORS }
+  return differing({ hide: hidden.join(), opacity, ...colors, lang }, usual)
+}
+
+export type OverlayKind = 'kills' | 'map'
+
 /** Which overlay the page was opened as, if any. */
-export function overlayKind(search: string): 'kills' | 'map' | null {
+export function overlayKind(search: string): OverlayKind | null {
   const kind = new URLSearchParams(search).get('overlay')
   return kind === 'kills' || kind === 'map' ? kind : null
 }

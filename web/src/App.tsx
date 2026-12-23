@@ -9,6 +9,7 @@ import { Viewer } from './file/Viewer'
 import { recordingUrl } from './file/source'
 import { useRecording } from './file/useRecording'
 import { LiveViewer } from './live/LiveViewer'
+import { OverlaySetup } from './overlay/OverlaySetup'
 import { streamUrl } from './live/stream'
 
 /** The token is read once and then dropped from the address bar. */
@@ -36,6 +37,7 @@ export function App() {
   const demo = new URLSearchParams(location.search).has('demo')
   const [stream, setStream] = useState(takeStreamUrl)
   const [app] = useState(takeAppLink)
+  const [setup, setSetup] = useState(() => new URLSearchParams(location.search).has('setup'))
 
   useEffect(() => {
     document.documentElement.lang = i18n.language
@@ -54,10 +56,22 @@ export function App() {
       <header className="flex items-baseline gap-4">
         <h1 className="text-2xl font-semibold text-accent">{t('app.title')}</h1>
         <p className="mr-auto text-slate-400">{t('app.tagline')}</p>
+        {(app || setup) && (
+          <button
+            type="button"
+            aria-pressed={setup}
+            onClick={() => setSetup(!setup)}
+            className="rounded border border-line px-3 py-1 text-sm hover:border-accent aria-pressed:border-accent aria-pressed:text-accent"
+          >
+            {t('setup.title')}
+          </button>
+        )}
         <LanguageSwitch />
       </header>
       <div className="min-h-0 flex-1">
-        {demo ? (
+        {setup ? (
+          <OverlaySetup app={app} />
+        ) : demo ? (
           <DemoMap />
         ) : app ? (
           <AppShell link={app} />

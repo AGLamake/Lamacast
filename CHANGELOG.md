@@ -18,3 +18,4 @@ The first release, 0.1.0, is being prepared.
 - Command line: record, convert, stream a match and export its log as text.
 - Discord bot that records matches for a community.
 - English and Russian interface, with the names used in the game.
+- Kill feed and minimap overlays for OBS, with a screen that builds their links.
