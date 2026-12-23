@@ -34,6 +34,11 @@ export interface Layer {
   layout: { sectors: Objective[][] }
 }
 
+export interface Faction {
+  name: string
+  short_name: string
+}
+
 export interface Role {
   id: number
   name: string
@@ -55,6 +60,7 @@ export interface Weapon {
 const data = raw as unknown as {
   maps: MapInfo[]
   layers: Layer[]
+  factions: Faction[]
   roles: Role[]
   loadouts: Loadout[]
   weapons: Weapon[]
@@ -71,6 +77,13 @@ const rolesByName = new Map(
     [role.name, ...role.aliases].map((name) => [squash(name), role] as const),
   ),
 )
+/** Recordings converted from the old format name two factions in their own way. */
+const factionAliases: Record<string, string> = { Soviet: 'SOV', British: 'B8A' }
+const factionsByName = new Map<string, Faction>(
+  data.factions.flatMap((faction) =>
+    [faction.short_name, faction.name].map((name) => [name, faction] as const),
+  ),
+)
 const loadoutsByName = new Map(loadouts.map((loadout) => [loadout.name.toLowerCase(), loadout]))
 const weaponsById = new Map(data.weapons.map((weapon) => [weapon.id.toLowerCase(), weapon]))
 const layersById = new Map(layers.map((layer) => [layer.id.toLowerCase(), layer]))
@@ -82,6 +95,11 @@ function squash(name: string): string {
 /** A role by the name a recording uses; spaces, case and old spellings do not matter. */
 export function findRole(name: string): Role | undefined {
   return rolesByName.get(squash(name))
+}
+
+/** A faction by its short or full name. */
+export function findFaction(name: string): Faction | undefined {
+  return factionsByName.get(factionAliases[name] ?? name)
 }
 
 export function findLoadout(name: string): Loadout | undefined {

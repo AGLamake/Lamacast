@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { findLayer, findMap } from '../catalog'
+import { factionName } from '../catalog/names'
 import type { SessionRow } from '../recording'
 import { clock } from './clock'
 
 /** The score of the match, or morale in Conquest, with the factions and the time left. */
 export function MatchBar({ session }: { session: SessionRow }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const layer = findLayer(session.map)
   const map = findMap(layer?.map ?? '')
   const mode = layer?.mode ?? session.mode
@@ -13,8 +14,8 @@ export function MatchBar({ session }: { session: SessionRow }) {
   const [allies, axis] = morale ? morale.slice(1) : [session.allied_score, session.axis_score]
 
   // Live servers do not name the factions, the map does.
-  const alliedName = session.allied_faction || map?.allies || t('board.allies')
-  const axisName = session.axis_faction || map?.axis || t('board.axis')
+  const alliedFaction = session.allied_faction || map?.allies
+  const axisFaction = session.axis_faction || map?.axis
 
   return (
     <section
@@ -22,11 +23,15 @@ export function MatchBar({ session }: { session: SessionRow }) {
       className="pointer-events-none absolute left-1/2 top-3 flex -translate-x-1/2 flex-col items-center rounded border border-line bg-ink/80 px-4 py-1 tabular-nums"
     >
       <div className="flex items-baseline gap-3 whitespace-nowrap">
-        <span className="text-sm text-allies">{alliedName}</span>
+        <span className="text-sm text-allies">
+          {alliedFaction ? factionName(alliedFaction, i18n.language) : t('board.allies')}
+        </span>
         <strong className="text-lg">
           {allies} – {axis}
         </strong>
-        <span className="text-sm text-axis">{axisName}</span>
+        <span className="text-sm text-axis">
+          {axisFaction ? factionName(axisFaction, i18n.language) : t('board.axis')}
+        </span>
       </div>
       <div className="flex gap-2 text-xs text-slate-400">
         {morale && <span>{t('match.morale')}</span>}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { findLayer, findMap } from '../catalog'
+import { mapName } from '../catalog/names'
 import { buildSpawnTimeline, type SpawnTimeline } from '../analysis/spawns'
 import { ALL_VISIBLE, type Visible } from '../map/scene'
 import { useMapImage } from '../map/useMapImage'
@@ -127,7 +128,7 @@ export function Viewer({ reader, name, onClose }: Props) {
       <div className={mapOnly ? 'hidden' : 'flex flex-wrap items-center gap-3 text-sm'}>
         <strong>{name}</strong>
         <span className="text-slate-400">
-          {reader.header.server} · {map?.pretty_name ?? reader.header.map}
+          {reader.header.server} · {mapName(frame?.session.map ?? reader.header.map, language)}
         </span>
         {!reader.complete && <span className="text-amber-400">{t('file.cutOff')}</span>}
         <button

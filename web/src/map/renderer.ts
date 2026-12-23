@@ -1,5 +1,5 @@
 import { objectivesOf } from '../catalog'
-import { roleName } from '../catalog/names'
+import { pointName, roleName } from '../catalog/names'
 import { type Camera, type Viewport, WORLD_LIMIT, toScreen, zoomLevel } from './camera'
 import type { VehicleKind } from '../analysis/vehicles'
 import { type Icons, roleIcon } from './icons'
@@ -188,7 +188,7 @@ function drawPoints(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene):
     ctx.fillStyle = '#ffffff'
     for (const point of objectivesOf(scene.layer)) {
       const [x, y] = toScreen(camera, viewport, point.pos[0], point.pos[1])
-      label(ctx, point.name, x + point.radius * camera.scale + 4, y)
+      label(ctx, pointName(point.name, scene.language), x + point.radius * camera.scale + 4, y)
     }
   }
   ctx.restore()

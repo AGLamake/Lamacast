@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { findWeapon } from '../catalog'
+import { weaponName } from '../catalog/names'
 import { clock } from './clock'
 import type { KillLine, Who } from './feed'
 import { weaponIcon } from './weaponIcons'
@@ -41,6 +42,7 @@ export function KillFeed({ lines }: { lines: readonly KillLine[] }) {
 }
 
 function Weapon({ id }: { id: string }) {
+  const { i18n } = useTranslation()
   const weapon = findWeapon(id)
   const icon = weaponIcon(id, weapon.name, weapon.known ? weapon.kind : '')
   return (
@@ -49,7 +51,7 @@ function Weapon({ id }: { id: string }) {
       title={weapon.kind}
     >
       {icon && <img src={icon} alt="" className="h-4 w-auto" />}
-      {weapon.name}
+      {weaponName(id, i18n.language)}
     </span>
   )
 }

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '../i18n'
@@ -34,6 +34,16 @@ describe('KillFeed', () => {
     expect(within(rows[0]).getByText('M1 Garand')).toBeInTheDocument()
     expect(within(rows[1]).getByText('MG42')).toBeInTheDocument()
     expect(within(rows[2]).getByText('UNLISTED GUN 9000')).toBeInTheDocument()
+  })
+
+  it('names the weapons in the language of the interface', async () => {
+    const roadkill = { ...kills[0], weapon: 'Sd.Kfz.171 Panther' }
+    wrap(<KillFeed lines={[...kills, { ...kills[0], weapon: 'BAZOOKA' }, roadkill]} />)
+    await act(() => i18n.changeLanguage('ru'))
+    const rows = screen.getAllByRole('listitem')
+    expect(within(rows[2]).getByText('UNLISTED GUN 9000')).toBeInTheDocument()
+    expect(within(rows[3]).getByText('Базука')).toBeInTheDocument()
+    expect(within(rows[4]).getByText('Sd.Kfz. 171 «Пантера»')).toBeInTheDocument()
   })
 
   it('shows who killed whom, with the time, and marks team kills', () => {

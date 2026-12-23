@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MODES, type Mode, findMap, layersOf } from '../catalog'
+import { modeName } from '../catalog/names'
 import { MapView, type MapHandle } from '../map/MapView'
 import { ALL_VISIBLE, type Marker, type Scene } from '../map/scene'
 import { useIcons } from '../map/useIcons'
@@ -92,7 +93,7 @@ export function DemoMap() {
         >
           {MODES.map((name) => (
             <option key={name} value={name}>
-              {t(`demo.modes.${name}`)}
+              {modeName(name, language)}
             </option>
           ))}
         </select>

@@ -72,6 +72,18 @@ describe('drawMap', () => {
     expect(near.texts).toContain(objectivesOf(layer)[0].name)
   })
 
+  it('names the points in the language of the interface, or in English without a translation', () => {
+    const layer = layersOf('warfare').find((candidate) => candidate.id === 'carentan_warfare')!
+    const [first, ...others] = layer.layout.sectors[0]
+    const made = { ...first, name: 'Nowhere Farm' }
+    const ctx = new RecordingCtx()
+    const near = zoomAt(centeredCamera(viewport), viewport, 500, 500, 3)
+    const changed = { ...layer, layout: { sectors: [[made, ...others]] } }
+    drawMap(ctx, viewport, near, scene({ layer: changed, language: 'ru' }))
+    expect(ctx.texts).toContain('Старт 502-й')
+    expect(ctx.texts).toContain('Nowhere Farm')
+  })
+
   it('swaps the playable band of the grid on vertical maps', () => {
     const horizontal = new RecordingCtx()
     const vertical = new RecordingCtx()

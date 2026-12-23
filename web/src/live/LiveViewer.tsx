@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { findLayer, findMap } from '../catalog'
+import { mapName } from '../catalog/names'
 import { fadingAt } from '../file/deaths'
 import { MatchMap } from '../file/MatchMap'
 import { sceneBetween } from '../file/view'
@@ -105,7 +106,7 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
         <StatusLine state={state} onRetry={retry} />
         {latest && (
           <span className="text-slate-400">
-            {latest.session.server} · {map?.pretty_name ?? latest.session.map}
+            {latest.session.server} · {mapName(latest.session.map, language)}
           </span>
         )}
         <span className="ml-auto" />

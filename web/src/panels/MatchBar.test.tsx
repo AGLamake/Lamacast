@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import i18n from '../i18n'
 import type { SessionRow } from '../recording'
@@ -50,6 +50,12 @@ describe('MatchBar', () => {
   it('takes the factions from the map when the server does not name them', () => {
     const unnamed = { allied_faction: '', axis_faction: '' }
     expect(show({ ...unnamed, map: 'kharkov_warfare' })).toHaveTextContent('SOV3 – 2GER')
+  })
+
+  it('names the factions in the language of the interface', async () => {
+    const bar = show()
+    await act(() => i18n.changeLanguage('ru'))
+    expect(bar).toHaveTextContent('США3 – 2Германия')
   })
 
   it('names the sides on an unknown map', () => {

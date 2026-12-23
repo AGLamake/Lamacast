@@ -69,7 +69,7 @@ export interface Scene {
   icons: Icons | null
   /** The marker that was clicked: it gets a ring and a label. */
   selected: string | null
-  /** The language of the role in that label. */
+  /** The language of the names of the game: points and roles. */
   language: string
 }
 
