@@ -120,6 +120,7 @@ def test_an_update_carries_the_frame_and_events_in_the_fields_of_the_recording()
     assert [event_from_dict(e) for e in message["events"]] == [kill(1000)]
     assert message["allies"]["size"] == 1
     assert {"spawns", "vehicles", "axis"} <= message.keys()
+    assert message["active_points"] == [None] * 5
 
 
 def test_analysis_results_become_plain_data() -> None:

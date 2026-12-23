@@ -1,3 +1,4 @@
+import { type ActivePoints, UNKNOWN } from '../analysis/active'
 import type { Spawn } from '../analysis/spawns'
 import type { Territory } from '../analysis/territory'
 import type { Vehicle } from '../analysis/vehicles'
@@ -60,6 +61,8 @@ export interface Scene {
   image: CanvasImageSource | null
   /** Who holds each row of the map; null when there is no session to tell. */
   territory: Territory | null
+  /** The point in play in each row, where it is known. */
+  activePoints: ActivePoints
   markers: readonly Marker[]
   spawns: readonly Spawn[]
   vehicles: readonly Vehicle[]
@@ -78,6 +81,7 @@ export const EMPTY_SCENE: Scene = {
   orientation: 'horizontal',
   image: null,
   territory: null,
+  activePoints: UNKNOWN,
   markers: [],
   spawns: [],
   vehicles: [],

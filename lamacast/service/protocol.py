@@ -42,6 +42,7 @@ def state(update: Update, events: Iterable[AnyEvent]) -> Json:
         "events": [event_to_dict(event) for event in events],
         "spawns": [spawn_to_dict(spawn) for spawn in update.spawns],
         "vehicles": [vehicle_to_dict(vehicle) for vehicle in update.vehicles],
+        "active_points": list(update.active_points),
         "allies": stats_to_dict(update.allies),
         "axis": stats_to_dict(update.axis),
     }

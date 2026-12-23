@@ -82,6 +82,7 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
         selected,
         language,
         spawns: state.spawns,
+        activePoints: state.activePoints,
         // Time stands still once the stream is over, and nothing would fade any more.
         deaths: streaming ? fadingAt(state.deaths, time) : [],
         visible,
@@ -95,6 +96,7 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
       selected,
       language,
       state.spawns,
+      state.activePoints,
       state.deaths,
       visible,
     ],

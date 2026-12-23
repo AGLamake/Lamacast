@@ -72,6 +72,7 @@ One poll of the server, or one frame of a recording.
   "events": [{"type": "kill", "t": 60400, ...}],
   "spawns": [...],
   "vehicles": [...],
+  "active_points": [null, "...", null, null, null],
   "allies": {...},
   "axis": {...}
 }
@@ -88,6 +89,9 @@ One poll of the server, or one frame of a recording.
 - `vehicles` — vehicles guessed from squad mates sharing a position:
   `{"x", "y", "side", "unit", "kind": "transport" | "armor" | "artillery", "crew"}`, `crew`
   holding player ids.
+- `active_points` — id of the point in play in each of the five rows, row 0 at the low end of the
+  map, guessed from who stood where when the row was taken; `null` while it is not known. Points
+  stay the same for a match. In Conquest and Skirmish all points are in play and all five are `null`.
 - `allies`, `axis` — totals of each side:
   `{"size", "kills", "deaths", "team_kills", "score": {"combat", "offense", "defense", "support"}}`.
 

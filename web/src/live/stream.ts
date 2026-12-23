@@ -1,3 +1,4 @@
+import { type ActivePoints, UNKNOWN } from '../analysis/active'
 import type { PlayerSide, Spawn } from '../analysis/spawns'
 import { type Death, deathsBetween } from '../file/deaths'
 import { killsOf } from '../panels/feed'
@@ -24,6 +25,7 @@ export interface StreamState {
   /** Deaths seen since the snapshot; what came with it has no frames to place it by. */
   deaths: Death[]
   spawns: Spawn[]
+  activePoints: ActivePoints
   reason: string | null
 }
 
@@ -37,6 +39,7 @@ export const INITIAL: StreamState = {
   events: [],
   deaths: [],
   spawns: [],
+  activePoints: UNKNOWN,
   reason: null,
 }
 
@@ -58,6 +61,11 @@ function spawnOf(row: Json): Spawn[] {
 
 function spawnsOf(value: unknown): Spawn[] {
   return Array.isArray(value) ? (value as Json[]).flatMap(spawnOf) : []
+}
+
+/** An older server does not send them. */
+function activeOf(value: unknown): ActivePoints {
+  return Array.isArray(value) ? (value as ActivePoints) : UNKNOWN
 }
 
 /** The state after one message of the server; `now` is when it arrived. */
@@ -82,6 +90,7 @@ export function receive(state: StreamState, message: Json, now: number): StreamS
         events: message.events as RecordedEvent[],
         deaths: [],
         spawns: spawnsOf(message.spawns),
+        activePoints: activeOf(message.active_points),
       }
     }
     case 'update': {
@@ -97,6 +106,7 @@ export function receive(state: StreamState, message: Json, now: number): StreamS
         events: [...state.events, ...events],
         deaths: [...state.deaths, ...deathsBetween(killsOf(events), before, frame)],
         spawns: spawnsOf(message.spawns),
+        activePoints: activeOf(message.active_points),
       }
     }
     case 'end':

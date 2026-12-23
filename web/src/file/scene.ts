@@ -1,5 +1,6 @@
 import { findLayer, findMap } from '../catalog'
 import { territoryOf } from '../analysis/territory'
+import type { ActivePoints } from '../analysis/active'
 import type { Spawn } from '../analysis/spawns'
 import type { Vehicle } from '../analysis/vehicles'
 import type { Icons } from '../map/icons'
@@ -39,6 +40,7 @@ export function sceneOf(
     selected: string | null
     language: string
     spawns: readonly Spawn[]
+    activePoints: ActivePoints
     vehicles: readonly Vehicle[]
     deaths: readonly FadingDeath[]
     visible: Visible

@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 
 from lamacast.analysis import (
+    ActivePoints,
+    ActiveTracker,
     Spawn,
     SpawnTracker,
     Stats,
@@ -22,24 +24,28 @@ class Update:
     events: tuple[AnyEvent, ...]
     spawns: tuple[Spawn, ...]
     vehicles: tuple[Vehicle, ...]
+    active_points: ActivePoints
     allies: Stats
     axis: Stats
 
 
 class Analyzer:
-    """Adds the analysis to frames fed in time order. It keeps the spawn points it has seen."""
+    """Adds the analysis to frames fed in time order. It remembers the points found so far."""
 
     def __init__(self, catalog: Catalog | None = None) -> None:
         self._catalog = catalog or load_catalog()
         self._spawns = SpawnTracker()
+        self._active = ActiveTracker(self._catalog)
 
     def step(self, frame: Frame, events: list[AnyEvent]) -> Update:
         self._spawns.feed(frame)
+        self._active.feed(frame)
         return Update(
             frame=frame,
             events=tuple(events),
             spawns=self._spawns.timeline().at(frame.t),
             vehicles=detect_vehicles(frame.players, self._catalog),
+            active_points=self._active.timeline().at(frame.t),
             allies=side_stats(frame.players, Side.ALLIES),
             axis=side_stats(frame.players, Side.AXIS),
         )

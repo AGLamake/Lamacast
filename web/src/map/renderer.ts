@@ -1,5 +1,6 @@
 import { pointName, roleName } from '../catalog/names'
 import { type Camera, type Viewport, WORLD_LIMIT, toScreen, zoomLevel } from './camera'
+import { picksPoints } from '../analysis/active'
 import type { VehicleKind } from '../analysis/vehicles'
 import { type Icons, roleIcon } from './icons'
 import { DEATH_MS, type FadingDeath, type Marker, type Scene, type Side } from './scene'
@@ -172,33 +173,48 @@ const POINT_COLOR = '#000000'
 const HATCH_GAP = 6
 /** Points nobody can take right now step back behind the ones being fought for. */
 const HELD_ALPHA = 0.55
+/** One of the variants of a row whose active point is not known yet. */
+const GUESS_ALPHA = 0.45
 
 /** Capture points as on the map of the game: a black ring, hatched, with the name above. */
 function drawPoints(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
-  if (!scene.layer) return
-  const named = zoomLevel(camera, viewport) >= LABEL_ZOOM
+  const layer = scene.layer
+  if (!layer) return
+  const near = zoomLevel(camera, viewport) >= LABEL_ZOOM
   ctx.save()
-  scene.layer.layout.sectors.forEach((points, row) => {
+  layer.layout.sectors.forEach((points, row) => {
     const owner = scene.territory?.owners[row] ?? 'none'
     const open = scene.territory?.contested.includes(row) ?? true
-    for (const point of points) {
+    const active = points.find((point) => point.id === scene.activePoints[row])
+    const guess = !active && picksPoints(layer)
+    const strength = guess ? GUESS_ALPHA : 1
+    for (const point of active ? [active] : points) {
       const [x, y] = toScreen(camera, viewport, point.pos[0], point.pos[1])
-      drawPoint(ctx, x, y, point.radius * camera.scale, owner, open)
-      if (named) drawPointName(ctx, x, y - point.radius * camera.scale, point.name, scene.language)
+      const r = point.radius * camera.scale
+      drawPoint(ctx, x, y, r, owner, open, strength)
+      if (near || !guess) drawPointName(ctx, x, y - r, point.name, scene.language)
     }
   })
   ctx.restore()
 }
 
-function drawPoint(ctx: Ctx, x: number, y: number, r: number, owner: Side, open: boolean): void {
+function drawPoint(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  r: number,
+  owner: Side,
+  open: boolean,
+  strength: number,
+): void {
   ctx.beginPath()
   ctx.arc(x, y, r, 0, Math.PI * 2)
   if (owner !== 'none') {
-    ctx.globalAlpha = 0.3
+    ctx.globalAlpha = 0.3 * strength
     ctx.fillStyle = SIDE_COLOR[owner]
     ctx.fill()
   }
-  ctx.globalAlpha = open ? 1 : HELD_ALPHA
+  ctx.globalAlpha = (open ? 1 : HELD_ALPHA) * strength
   ctx.strokeStyle = POINT_COLOR
   ctx.lineWidth = open ? 3 : 2
   ctx.stroke()

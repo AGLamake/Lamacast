@@ -1,3 +1,4 @@
+import type { ActivePoints } from '../analysis/active'
 import type { Spawn } from '../analysis/spawns'
 import { detectVehicles, playersInside } from '../analysis/vehicles'
 import type { Icons } from '../map/icons'
@@ -12,6 +13,7 @@ export interface Look {
   selected: string | null
   language: string
   spawns: readonly Spawn[]
+  activePoints: ActivePoints
   deaths: readonly FadingDeath[]
   visible: Visible
 }

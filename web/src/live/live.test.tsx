@@ -120,6 +120,13 @@ describe('stream state', () => {
     ])
   })
 
+  it('takes the active points the server found, if it sends them', () => {
+    const active_points = [null, null, 'P1', null, null]
+    const after = play(hello, { type: 'update', ...state(1000), active_points })
+    expect(after.activePoints).toEqual(active_points)
+    expect(play(hello, { type: 'update', ...state(1000) }).activePoints[2]).toBeNull()
+  })
+
   it('tells an ended stream from a lost one', () => {
     const ended = play(hello, { type: 'end', reason: 'match' })
     expect(ended).toMatchObject({ status: 'ended', reason: 'match' })

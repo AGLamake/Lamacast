@@ -36,13 +36,29 @@ describe('drawMap', () => {
       owners: ['allies', 'allies', 'none', 'axis', 'axis'] as const,
       contested: [2],
     }
+    const activePoints = layer.layout.sectors.map((points) => points[1].id)
     const ctx = new RecordingCtx()
     const visible = { ...ALL_VISIBLE, territory: false, players: false }
-    drawMap(ctx, viewport, centeredCamera(viewport), scene({ layer, territory, visible }))
-    expect(ctx.fills).toEqual([...Array(6).fill('#4da3ff'), ...Array(6).fill('#ff6a5c')])
+    const shown = scene({ layer, territory, activePoints, visible })
+    drawMap(ctx, viewport, centeredCamera(viewport), shown)
+    expect(ctx.fills).toEqual(['#4da3ff', '#4da3ff', '#ff6a5c', '#ff6a5c'])
     const rings = ctx.strokes.filter((stroke) => stroke.color === '#000000')
-    expect(rings.filter((ring) => ring.alpha === 1)).toHaveLength(2 * 3)
-    expect(rings.filter((ring) => ring.alpha < 1)).toHaveLength(2 * 12)
+    expect(rings.filter((ring) => ring.alpha === 1)).toHaveLength(2 * 1)
+    expect(rings.filter((ring) => ring.alpha < 1)).toHaveLength(2 * 4)
+  })
+
+  it('shows the active point of a row by name, and pale variants of a row it does not know', () => {
+    const layer = layersOf('warfare')[0]
+    const [first, second] = layer.layout.sectors
+    const activePoints = [first[2].id, null, null, null, null]
+    const ctx = new RecordingCtx()
+    const short = { ...layer, layout: { sectors: [first, second] } }
+    drawMap(ctx, viewport, centeredCamera(viewport), scene({ layer: short, activePoints }))
+    expect(ctx.arcs).toHaveLength(1 + second.length)
+    expect(ctx.texts).toEqual([first[2].name.toUpperCase()])
+    const rings = ctx.strokes.filter((stroke) => stroke.color === '#000000')
+    expect(rings.filter((ring) => ring.alpha === 1)).toHaveLength(2)
+    expect(rings.filter((ring) => ring.alpha < 0.5)).toHaveLength(2 * second.length)
   })
 
   it('draws no points without a layer, and clears the frame first', () => {

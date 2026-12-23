@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { findLayer, findMap } from '../catalog'
 import { mapName } from '../catalog/names'
+import { type ActiveTimeline, UNKNOWN, buildActiveTimeline } from '../analysis/active'
 import { buildSpawnTimeline, type SpawnTimeline } from '../analysis/spawns'
 import { ALL_VISIBLE, type Visible } from '../map/scene'
 import { useMapImage } from '../map/useMapImage'
@@ -40,6 +41,7 @@ export function Viewer({ reader, name, onClose }: Props) {
   const [frames, setFrames] = useState<Surrounding | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [timeline, setTimeline] = useState<SpawnTimeline | null>(null)
+  const [active, setActive] = useState<ActiveTimeline | null>(null)
   const [visible, setVisible] = useState<Visible>(ALL_VISIBLE)
   const { root, layout, board, bare, mapOnly, toggleBoard, toggleFull } = usePanels()
   const [exporting, setExporting] = useState(false)
@@ -69,6 +71,14 @@ export function Viewer({ reader, name, onClose }: Props) {
   useEffect(() => {
     let current = true
     void buildSpawnTimeline(reader.frames()).then((value) => current && setTimeline(value))
+    return () => {
+      current = false
+    }
+  }, [reader])
+
+  useEffect(() => {
+    let current = true
+    void buildActiveTimeline(reader.frames()).then((value) => current && setActive(value))
     return () => {
       current = false
     }
@@ -117,10 +127,24 @@ export function Viewer({ reader, name, onClose }: Props) {
         selected,
         language,
         spawns: timeline?.at(time) ?? [],
+        activePoints: active?.at(time) ?? UNKNOWN,
         deaths: fadingAt(deaths, time, since, speed),
         visible,
       }),
-    [frames, time, image, icons, selected, language, timeline, deaths, since, speed, visible],
+    [
+      frames,
+      time,
+      image,
+      icons,
+      selected,
+      language,
+      timeline,
+      active,
+      deaths,
+      since,
+      speed,
+      visible,
+    ],
   )
 
   return (
