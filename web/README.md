@@ -58,6 +58,8 @@ The app window opens the page with `?app#token=...`. The page then shows the sav
 the recordings of the app and talks to the core over the WebSocket `/control` (requests and their
 replies, and a status on every change); the server watched comes through `/stream`, and recordings
 are opened from `/recordings/`. Passwords are sent to the core when saved and never come back.
+A server can be exported as a line of text sealed with a password, for a day, a week, a month or
+without a limit, and imported in Lamacast on another computer.
 
 ## Publishing
 

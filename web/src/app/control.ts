@@ -5,6 +5,11 @@ export interface ConnectionInfo {
   name: string
   kind: 'rcon' | 'crcon'
   address: string
+  /** Given by someone else: it cannot be edited or exported. */
+  imported: boolean
+  /** When it stops working, in Unix milliseconds. */
+  expires: number | null
+  expired: boolean
 }
 
 /** What the form sends; a blank secret keeps the saved one. */

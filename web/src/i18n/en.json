@@ -152,7 +152,26 @@
     "keepSecret": "leave blank to keep the saved one",
     "crconHint": "A CRCON user that can only view is enough; the RCON password stays with the admin.",
     "save": "Save",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "export": "Export",
+    "import": "Import",
+    "importText": "Exported text",
+    "exportPassword": "Password for the export",
+    "exportHint": "At least 8 characters. Send the password separately from the text.",
+    "lifetime": "Works for",
+    "lifetimes": {
+      "day": "1 day",
+      "week": "7 days",
+      "month": "30 days",
+      "always": "no limit"
+    },
+    "makeExport": "Create the text",
+    "copy": "Copy",
+    "copied": "Copied",
+    "close": "Close",
+    "imported": "imported",
+    "expires": "until {{when}}",
+    "expired": "expired"
   },
   "recordings": {
     "title": "Recordings",

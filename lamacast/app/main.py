@@ -14,7 +14,13 @@ from lamacast.app.control import Control, ControlError
 from lamacast.app.core import Core, Opening
 from lamacast.app.paths import data_dir, ui_folder
 from lamacast.cli import CRCON_TOKEN_VARIABLE, PASSWORD_VARIABLE
-from lamacast.connections import Connection, ConnectionsError, ConnectionStore, system_keychain
+from lamacast.connections import (
+    Connection,
+    ConnectionsError,
+    ConnectionStore,
+    ExpiredError,
+    system_keychain,
+)
 from lamacast.service.files import StaticFiles
 from lamacast.sources import CrconSource, RconSource, Source
 
@@ -69,9 +75,10 @@ def run(args: argparse.Namespace, data: Path) -> None:
         webbrowser.open(window.WEBVIEW2_DOWNLOAD)
         raise StartError(window.text("no_webview2"))
     store = ConnectionStore(data / "connections.json", keychain=system_keychain())
+    until = saved_connection(store, args.connection).expires if args.connection else None
     core = Core(static_files(), store, data / "recordings")
     try:
-        page = core.start(opening(args, live_source(args, store)))
+        page = core.start(opening(args, live_source(args, store), until))
     except (ControlError, OSError) as error:
         raise StartError(f"Lamacast could not start: {error}") from None
     log.info("serving %s", page)
@@ -85,7 +92,9 @@ def run(args: argparse.Namespace, data: Path) -> None:
 
 
 def opening(
-    args: argparse.Namespace, source: AbstractAsyncContextManager[Source] | None
+    args: argparse.Namespace,
+    source: AbstractAsyncContextManager[Source] | None,
+    until: int | None = None,
 ) -> Opening | None:
     """Watch, and unless told otherwise record, the server named on the command line."""
     if source is None:
@@ -94,7 +103,7 @@ def opening(
     interval = 2.0 if isinstance(source, CrconSource) else 1.0
 
     async def watch(control: Control) -> None:
-        await control.watch(name, source, interval)
+        await control.watch(name, source, interval, until=until)
         if not args.no_record:
             await control.record()
 
@@ -113,7 +122,10 @@ def live_source(
 ) -> AbstractAsyncContextManager[Source] | None:
     """The server to watch, if one was named; secrets come from the store or the environment."""
     if args.connection:
-        return saved_connection(store, args.connection).source()
+        try:
+            return saved_connection(store, args.connection).source()
+        except ExpiredError as error:
+            raise StartError(str(error)) from None
     if args.crcon:
         return CrconSource(args.crcon, secret(CRCON_TOKEN_VARIABLE))
     if args.host:

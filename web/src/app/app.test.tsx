@@ -54,7 +54,15 @@ const socketTo = (path: string) => FakeSocket.opened.filter((s) => s.url.include
 const control = () => socketTo('/control')
 
 const home: Status = { live: null, recording: null }
-const server = { id: 'a1', name: 'Main', kind: 'rcon', address: '203.0.113.5:7779' }
+const server = {
+  id: 'a1',
+  name: 'Main',
+  kind: 'rcon',
+  address: '203.0.113.5:7779',
+  imported: false,
+  expires: null,
+  expired: false,
+}
 
 function status(value: Status) {
   control().receive({ type: 'status', ...value })
@@ -185,6 +193,57 @@ describe('the desktop app', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
     expect(confirm).toHaveBeenCalled()
     expect(control().sent.map((m) => m.op)).not.toContain('delete')
+  })
+
+  it('exports a server as text to copy', async () => {
+    const user = userEvent.setup() // brings a clipboard of its own
+    await openHome([server])
+    await user.click(await screen.findByRole('button', { name: 'Export' }))
+    const form = screen.getByRole('form', { name: 'Export: Main' })
+    const password = within(form).getByLabelText('Password for the export')
+    expect(password).toHaveAttribute('type', 'password')
+    await user.type(password, 'correct horse')
+    await user.selectOptions(within(form).getByLabelText('Works for'), '1 day')
+    await user.click(within(form).getByRole('button', { name: 'Create the text' }))
+    expect(control().sent.at(-1)).toMatchObject({
+      op: 'export',
+      connection: 'a1',
+      password: 'correct horse',
+      hours: 24,
+    })
+    control().reply('export', 'lcx1.abc')
+    expect(await within(form).findByLabelText('Exported text')).toHaveValue('lcx1.abc')
+    await user.click(within(form).getByRole('button', { name: 'Copy' }))
+    expect(await navigator.clipboard.readText()).toBe('lcx1.abc')
+    expect(await within(form).findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+
+    await user.type(password, '!')
+    expect(within(form).queryByLabelText('Exported text')).toBeNull()
+  })
+
+  it('imports a server, and says why when it cannot', async () => {
+    await openHome()
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }))
+    const form = screen.getByRole('form', { name: 'Import' })
+    await userEvent.type(within(form).getByLabelText('Exported text'), 'lcx1.abc')
+    await userEvent.type(within(form).getByLabelText('Password for the export'), 'wrong')
+    await userEvent.click(within(form).getByRole('button', { name: 'Import' }))
+    control().fail('import', 'wrong password')
+    expect(await within(form).findByText('wrong password')).toBeInTheDocument()
+
+    await userEvent.click(within(form).getByRole('button', { name: 'Import' }))
+    expect(control().sent.at(-1)).toMatchObject({ op: 'import', text: 'lcx1.abc' })
+    control().reply('import', server)
+    await waitFor(() => expect(control().sent.at(-1)?.op).toBe('connections'))
+    expect(screen.queryByRole('form')).toBeNull()
+  })
+
+  it('does not offer to edit or export an imported server', async () => {
+    await openHome([{ ...server, imported: true, expires: 1000, expired: true }])
+    expect(await screen.findByText('expired')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Export' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
   })
 
   it('says when the core is gone', async () => {

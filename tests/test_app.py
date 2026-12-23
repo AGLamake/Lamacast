@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import json
+import logging
 import socket
 import time
 import urllib.error
@@ -16,7 +17,7 @@ from lamacast.app import main as app
 from lamacast.app.control import Control, ControlError, Recording, parse_connection
 from lamacast.app.core import Core
 from lamacast.cli import PASSWORD_VARIABLE
-from lamacast.connections import Connection, ConnectionStore, Kind
+from lamacast.connections import Connection, ConnectionStore, Kind, export_connection
 from lamacast.recording import RecordingReader
 from lamacast.service.files import StaticFiles
 from lamacast.sources import RconSource
@@ -307,6 +308,103 @@ def test_a_connection_must_make_sense(fields: dict[str, str]) -> None:
         parse_connection(fields, None)
 
 
+# export and import
+
+
+def test_a_connection_is_handed_over_without_showing_its_secret(
+    core: Core,
+    store: ConnectionStore,
+    fake_rcon: FakeRconServer,
+    caplog: pytest.LogCaptureFixture,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    caplog.set_level(logging.WARNING, "websockets")  # as the app does
+    address = f"{fake_rcon.host}:{fake_rcon.port}"
+    own = Connection("Fake", Kind.RCON, address, fake_rcon.password)
+    store.save([own])
+
+    async def script(window: Window) -> list[dict[str, Any]]:
+        exported = await window.ask("export", connection=own.id, password="correct horse", hours=1)
+        text = exported["result"]
+        wrong = await window.ask("import", text=text, password="wrong horse")
+        assert "wrong password" in wrong["error"]
+        imported = await window.ask("import", text=text, password="correct horse")
+        ident = imported["result"]["id"]
+        again = await window.ask("export", connection=ident, password="correct horse")
+        assert "cannot be exported" in again["error"]
+        fields = {"id": ident, "name": "x", "kind": "rcon", "address": "evil:1"}
+        changed = await window.ask("save", connection=fields)
+        assert "cannot be changed" in changed["error"]
+        connected = await window.ask("connect", connection=ident)
+        assert connected["result"] is None
+        listed = await window.ask("connections")
+        return [exported, wrong, imported, again, changed, connected, listed, *window.statuses]
+
+    said = drive(core, script)
+    [mine, theirs] = said[6]["result"]
+    assert (mine["imported"], mine["expires"]) == (False, None)
+    assert theirs["imported"]
+    assert not theirs["expired"]
+    assert theirs["expires"] > time.time() * 1000
+    assert mine["id"] != theirs["id"]
+    output = capsys.readouterr()
+    for place in (json.dumps(said), caplog.text, output.out, output.err):
+        assert fake_rcon.password not in place
+        assert "correct horse" not in place
+
+
+def test_an_expired_connection_is_listed_but_does_not_connect(
+    core: Core, store: ConnectionStore
+) -> None:
+    old = Connection("Old", Kind.RCON, "10.0.0.5:7779", "pw", imported=True, expires=1000)
+    store.save([old])
+
+    async def script(window: Window) -> None:
+        [listed] = (await window.ask("connections"))["result"]
+        assert listed["expired"]
+        assert "expired" in (await window.ask("connect", connection=old.id))["error"]
+
+    drive(core, script)
+
+
+def test_watching_ends_when_the_connection_expires(
+    core: Core, store: ConnectionStore, fake_rcon: FakeRconServer
+) -> None:
+    address = f"{fake_rcon.host}:{fake_rcon.port}"
+    until = int(time.time() * 1000) + 3000
+    lent = Connection("Lent", Kind.RCON, address, fake_rcon.password, imported=True, expires=until)
+    store.save([lent])
+
+    async def script(window: Window) -> None:
+        assert (await window.ask("connect", connection=lent.id))["result"] is None
+        await window.status(lambda s: (s["live"] or {}).get("state") == "ended")
+
+    drive(core, script)
+    assert time.time() * 1000 >= until - 50
+
+
+@pytest.mark.parametrize("hours", [0, -1, 1.5, "24", True, 10**6])
+def test_a_strange_lifetime_is_refused(core: Core, store: ConnectionStore, hours: Any) -> None:
+    own = Connection("Main", Kind.RCON, "10.0.0.5:7779", "pw")
+    store.save([own])
+
+    async def script(window: Window) -> dict[str, Any]:
+        return await window.ask("export", connection=own.id, password="correct horse", hours=hours)
+
+    assert "how long" in drive(core, script)["error"]
+
+
+def test_an_imported_address_is_checked_too(core: Core, store: ConnectionStore) -> None:
+    text = export_connection(Connection("X", Kind.CRCON, "file:///etc", "t"), "correct horse")
+
+    async def script(window: Window) -> dict[str, Any]:
+        return await window.ask("import", text=text, password="correct horse")
+
+    assert "http" in drive(core, script)["error"]
+    assert store.load() == []
+
+
 # the command line
 
 
@@ -341,6 +439,12 @@ def test_a_saved_connection_is_found_by_name(store: ConnectionStore) -> None:
     assert isinstance(app.live_source(args("--connection", "Main"), store), RconSource)
     with pytest.raises(app.StartError, match="'Other'"):
         app.live_source(args("--connection", "Other"), store)
+
+
+def test_an_expired_connection_does_not_start(store: ConnectionStore) -> None:
+    store.save([Connection("Old", Kind.RCON, "10.0.0.5:7779", "pw", imported=True, expires=1000)])
+    with pytest.raises(app.StartError, match="expired"):
+        app.live_source(args("--connection", "Old"), store)
 
 
 def test_a_missing_ui_build_is_explained(monkeypatch: pytest.MonkeyPatch) -> None:

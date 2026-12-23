@@ -2,11 +2,12 @@
 
 The window talks over the WebSocket `/control`: it sends `{"id", "op", ...}`, gets back
 `{"type": "reply", "id", "result" | "error"}`, and hears `{"type": "status", ...}` on every
-change. Passwords and tokens go in and never come back out.
+change. Passwords and tokens go in and never come back out, except sealed in an export.
 """
 
 import asyncio
 import contextlib
+import dataclasses
 import json
 import logging
 import time
@@ -19,7 +20,16 @@ from urllib.parse import urlsplit
 
 from websockets.asyncio.server import ServerConnection
 
-from lamacast.connections import Connection, ConnectionsError, ConnectionStore, Kind
+from lamacast.connections import (
+    Connection,
+    ConnectionsError,
+    ConnectionStore,
+    ExpiredError,
+    Kind,
+    TransferError,
+    export_connection,
+    import_connection,
+)
 from lamacast.recording import RecordingWriter
 from lamacast.service import (
     BackgroundRecorder,
@@ -31,6 +41,8 @@ from lamacast.service.match import match_is_over
 from lamacast.sources import Source, SourceError
 
 log = logging.getLogger(__name__)
+
+MAX_HOURS = 24 * 366
 
 
 class ControlError(Exception):
@@ -92,6 +104,11 @@ class Live:
     def ended(self) -> bool:
         return self._runner.done()
 
+    def stop_at(self, until: int) -> None:
+        loop = asyncio.get_running_loop()
+        timer = loop.call_later(until / 1000 - time.time(), self.session.stop)
+        self._runner.add_done_callback(lambda _: timer.cancel())
+
     async def wait(self) -> None:
         with contextlib.suppress(Exception):  # the session logs its own failures
             await self._runner
@@ -140,12 +157,36 @@ class Control:
     async def save(self, fields: dict[str, Any]) -> dict[str, Any]:
         connections = await self._load()
         old = next((c for c in connections if c.id == fields.get("id")), None)
+        if old and old.imported:
+            raise ControlError("an imported connection cannot be changed")
         connection = parse_connection(fields, old)
         await self._write([*(c for c in connections if c.id != connection.id), connection])
         return public(connection)
 
     async def delete(self, connection_id: str) -> None:
         await self._write([c for c in await self._load() if c.id != connection_id])
+
+    async def export(self, connection_id: str, password: str, hours: int | None) -> str:
+        connection = await self._find(connection_id)
+        try:
+            return await asyncio.to_thread(export_connection, connection, password, hours)
+        except TransferError as error:
+            raise ControlError(str(error)) from None
+
+    async def import_(self, text: str, password: str) -> dict[str, Any]:
+        try:
+            connection = await asyncio.to_thread(import_connection, text, password)
+        except (TransferError, ExpiredError) as error:
+            raise ControlError(str(error)) from None
+        check_connection(connection)
+        await self._write([*await self._load(), connection])
+        return public(connection)
+
+    async def _find(self, connection_id: str) -> Connection:
+        for connection in await self._load():
+            if connection.id == connection_id:
+                return connection
+        raise ControlError("there is no such connection")
 
     async def _load(self) -> list[Connection]:
         try:
@@ -162,11 +203,13 @@ class Control:
     # watching
 
     async def connect(self, connection_id: str) -> None:
-        connection = next((c for c in await self._load() if c.id == connection_id), None)
-        if connection is None:
-            raise ControlError("there is no such connection")
+        connection = await self._find(connection_id)
         interval = 2.0 if connection.kind is Kind.CRCON else 1.0
-        await self.watch(connection.name, connection.source(), interval, connection.id)
+        try:
+            source = connection.source()
+        except ExpiredError as error:
+            raise ControlError(str(error)) from None
+        await self.watch(connection.name, source, interval, connection.id, connection.expires)
 
     async def watch(
         self,
@@ -174,8 +217,12 @@ class Control:
         source: AbstractAsyncContextManager[Source],
         interval: float = 1.0,
         connection_id: str | None = None,
+        until: int | None = None,
     ) -> None:
-        """Stop watching the server before, connect to this one and stream it."""
+        """Stop watching the server before, connect to this one and stream it.
+
+        `until` is when a shared connection expires; watching ends then too.
+        """
         async with self._lock:
             await self._stop_watching()
             self._connecting = name
@@ -191,6 +238,8 @@ class Control:
             session = ObservationSession(opened, pacing=LivePacing(interval))
             self._live = Live(name, connection_id, session, self._number)
             self._show_hub(self._live.hub)
+            if until is not None:
+                self._live.stop_at(until)
             self._follow(self._live, source)
             self._changed()
 
@@ -315,6 +364,12 @@ class Control:
             return await self.save(request.get("connection") or {})
         if op == "delete":
             return await self.delete(str(request.get("connection")))
+        if op == "export":
+            password, hours = str(request.get("password") or ""), parse_hours(request.get("hours"))
+            return await self.export(str(request.get("connection")), password, hours)
+        if op == "import":
+            text, password = str(request.get("text") or ""), str(request.get("password") or "")
+            return await self.import_(text, password)
         if op == "connect":
             return await self.connect(str(request.get("connection")))
         if op == "disconnect":
@@ -335,7 +390,18 @@ def public(connection: Connection) -> dict[str, Any]:
         "name": connection.name,
         "kind": connection.kind.value,
         "address": connection.address,
+        "imported": connection.imported,
+        "expires": connection.expires,
+        "expired": connection.expired,
     }
+
+
+def parse_hours(value: Any) -> int | None:
+    if value is None:
+        return None
+    if type(value) is not int or not 0 < value <= MAX_HOURS:
+        raise ControlError("choose how long the connection works")
+    return value
 
 
 def parse_connection(fields: dict[str, Any], old: Connection | None) -> Connection:
@@ -347,16 +413,22 @@ def parse_connection(fields: dict[str, Any], old: Connection | None) -> Connecti
         kind = Kind(str(fields.get("kind")))
     except ValueError:
         raise ControlError("choose RCON or CRCON") from None
-    if not name:
+    connection = Connection(name, kind, address, secret)
+    if old:
+        connection = dataclasses.replace(connection, id=old.id)
+    check_connection(connection)
+    return connection
+
+
+def check_connection(connection: Connection) -> None:
+    if not connection.name:
         raise ControlError("the connection needs a name")
-    if not secret:
+    if not connection.secret:
         raise ControlError("the connection needs a password or token")
-    if kind is Kind.RCON:
+    address = connection.address
+    if connection.kind is Kind.RCON:
         host, _, port = address.rpartition(":")
         if not host or not port.isdigit() or not 0 < int(port) < 65536:
             raise ControlError("an RCON address is host:port")
     elif urlsplit(address).scheme not in ("http", "https") or not urlsplit(address).hostname:
         raise ControlError("a CRCON address starts with http:// or https://")
-    if old:
-        return Connection(name, kind, address, secret, id=old.id)
-    return Connection(name, kind, address, secret)
