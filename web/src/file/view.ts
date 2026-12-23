@@ -2,7 +2,7 @@ import type { ActivePoints } from '../analysis/active'
 import type { Spawn } from '../analysis/spawns'
 import { detectVehicles, playersInside } from '../analysis/vehicles'
 import type { Icons } from '../map/icons'
-import type { FadingDeath, Scene, Visible } from '../map/scene'
+import type { Colors, FadingDeath, Scene, Visible } from '../map/scene'
 import { markersBetween } from './interpolate'
 import { sceneOf } from './scene'
 import type { Pair } from './surrounding'
@@ -16,6 +16,7 @@ export interface Look {
   activePoints: ActivePoints
   deaths: readonly FadingDeath[]
   visible: Visible
+  colors: Colors
 }
 
 /** The map at `time` between two frames, the same for a recording and a live stream. */

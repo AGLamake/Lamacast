@@ -3,7 +3,7 @@ import { type Camera, type Viewport, WORLD_LIMIT, playable, toScreen, zoomLevel 
 import { picksPoints } from '../analysis/active'
 import type { VehicleKind } from '../analysis/vehicles'
 import { type Icons, roleIcon } from './icons'
-import { DEATH_MS, type FadingDeath, type Marker, type Scene, type Side } from './scene'
+import { DEATH_MS, type Marker, type Scene, type Side } from './scene'
 
 /** The part of CanvasRenderingContext2D the map uses; tests give a recording stand-in. */
 export interface Ctx {
@@ -34,9 +34,13 @@ export interface Ctx {
 
 const CELLS = 10
 const SUB_CELLS = 3
-const SIDE_COLOR: Record<Side, string> = { allies: '#4da3ff', axis: '#ff6a5c', none: '#aaaaaa' }
+const NO_SIDE_COLOR = '#aaaaaa'
 const LABEL_ZOOM = 1.8
 const MARKER_RADIUS = 5
+
+function colorOf(scene: Scene, side: Side): string {
+  return side === 'none' ? NO_SIDE_COLOR : scene.colors[side]
+}
 
 /** Draw one frame. Everything is computed from the camera, nothing is kept between frames. */
 export function drawMap(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
@@ -103,7 +107,7 @@ function drawTerritory(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scen
           -WORLD_LIMIT + fromRow * cell,
         )
     const [w, h] = vertical ? [across * cell, length * cell] : [length * cell, across * cell]
-    ctx.fillStyle = SIDE_COLOR[owner]
+    ctx.fillStyle = colorOf(scene, owner)
     ctx.fillRect(x, y, w * camera.scale, h * camera.scale)
   })
   ctx.restore()
@@ -194,6 +198,7 @@ function drawPoints(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene):
   ctx.save()
   layer.layout.sectors.forEach((points, row) => {
     const owner = scene.territory?.owners[row] ?? 'none'
+    const tint = owner === 'none' ? null : colorOf(scene, owner)
     const open = scene.territory?.contested.includes(row) ?? true
     const active = points.find((point) => point.id === scene.activePoints[row])
     const guess = !active && picksPoints(layer)
@@ -201,7 +206,7 @@ function drawPoints(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene):
     for (const point of active ? [active] : points) {
       const [x, y] = toScreen(camera, viewport, point.pos[0], point.pos[1])
       const r = point.radius * camera.scale
-      drawPoint(ctx, x, y, r, owner, open, strength)
+      drawPoint(ctx, x, y, r, tint, open, strength)
       if (near || !guess) drawPointName(ctx, x, y - r, point.name, scene.language)
     }
   })
@@ -213,15 +218,15 @@ function drawPoint(
   x: number,
   y: number,
   r: number,
-  owner: Side,
+  tint: string | null,
   open: boolean,
   strength: number,
 ): void {
   ctx.beginPath()
   ctx.arc(x, y, r, 0, Math.PI * 2)
-  if (owner !== 'none') {
+  if (tint) {
     ctx.globalAlpha = 0.3 * strength
-    ctx.fillStyle = SIDE_COLOR[owner]
+    ctx.fillStyle = tint
     ctx.fill()
   }
   ctx.globalAlpha = (open ? 1 : HELD_ALPHA) * strength
@@ -272,7 +277,7 @@ function drawMarkers(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene)
   }
 
   for (const side of ['allies', 'axis', 'none'] as const) {
-    ctx.fillStyle = SIDE_COLOR[side]
+    ctx.fillStyle = colorOf(scene, side)
     ctx.beginPath()
     for (const marker of scene.markers) {
       if (marker.side !== side || !visible(marker)) continue
@@ -302,7 +307,7 @@ function drawRoleIcons(
   ctx.imageSmoothingQuality = 'high'
   for (const marker of scene.markers) {
     const name = roleIcon(marker.role)
-    const image = name && visible(marker) ? icons.tinted(name, SIDE_COLOR[marker.side]) : null
+    const image = name && visible(marker) ? icons.tinted(name, colorOf(scene, marker.side)) : null
     if (!image) continue
     const [x, y] = toScreen(camera, viewport, marker.x, marker.y)
     ctx.beginPath()
@@ -350,7 +355,7 @@ function drawSpawns(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene):
     if (x < -SPAWN_SIZE || y < -SPAWN_SIZE) continue
     if (x > viewport.width + SPAWN_SIZE || y > viewport.height + SPAWN_SIZE) continue
     const outline = scene.icons?.tinted(spawn.kind, OUTLINE)
-    const icon = scene.icons?.tinted(spawn.kind, SIDE_COLOR[spawn.side])
+    const icon = scene.icons?.tinted(spawn.kind, colorOf(scene, spawn.side))
     if (outline) {
       const size = SPAWN_SIZE + 6
       ctx.drawImage(outline, x - size / 2, y - size / 2, size, size)
@@ -378,7 +383,7 @@ function badge(
   const [x, y] = toScreen(camera, viewport, at.x, at.y)
   if (x < -SPAWN_HALF || y < -SPAWN_HALF) return
   if (x > viewport.width + SPAWN_HALF || y > viewport.height + SPAWN_HALF) return
-  ctx.fillStyle = SIDE_COLOR[at.side]
+  ctx.fillStyle = colorOf(scene, at.side)
   ctx.fillRect(x - SPAWN_HALF, y - SPAWN_HALF, SPAWN_HALF * 2, SPAWN_HALF * 2)
   const image = scene.icons?.get(icon)
   if (image) {
@@ -406,12 +411,12 @@ function drawDeaths(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene):
       ctx.lineTo(x, y)
       ctx.stroke()
     }
-    drawCross(ctx, x, y, death)
+    drawCross(ctx, x, y, death.age, colorOf(scene, death.side))
   }
   ctx.restore()
 }
 
-function drawCross(ctx: Ctx, x: number, y: number, { age, side }: FadingDeath): void {
+function drawCross(ctx: Ctx, x: number, y: number, age: number, color: string): void {
   ctx.globalAlpha = Math.max(1 - age / DEATH_MS, 0)
   ctx.beginPath()
   ctx.moveTo(x - CROSS_HALF, y - CROSS_HALF)
@@ -422,7 +427,7 @@ function drawCross(ctx: Ctx, x: number, y: number, { age, side }: FadingDeath): 
   ctx.strokeStyle = OUTLINE
   ctx.stroke()
   ctx.lineWidth = 3
-  ctx.strokeStyle = SIDE_COLOR[side]
+  ctx.strokeStyle = color
   ctx.stroke()
 }
 

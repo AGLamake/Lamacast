@@ -131,6 +131,26 @@ describe('layers', () => {
     await userEvent.click(garrisons)
     expect(garrisons).toBeChecked()
   })
+
+  it('remembers the layers and the colours, and forgets them on request', async () => {
+    const first = renderApp()
+    await choose('field.lcast')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Vehicles' }))
+    fireEvent.change(screen.getByLabelText('Allies'), { target: { value: '#00ff00' } })
+    first.unmount()
+
+    renderApp()
+    await choose('field.lcast')
+    expect(await screen.findByRole('checkbox', { name: 'Vehicles' })).not.toBeChecked()
+    expect(screen.getByLabelText('Allies')).toHaveValue('#00ff00')
+    const css = () => document.documentElement.style.getPropertyValue('--color-allies')
+    expect(css()).toBe('#00ff00')
+
+    await userEvent.click(screen.getByText('Colours'))
+    await userEvent.click(screen.getByRole('button', { name: 'Reset the settings' }))
+    expect(screen.getByRole('checkbox', { name: 'Vehicles' })).toBeChecked()
+    expect(css()).toBe('#4da3ff')
+  })
 })
 
 describe('kill feed and chat', () => {

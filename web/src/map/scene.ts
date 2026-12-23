@@ -35,6 +35,11 @@ export interface FadingDeath {
   age: number
 }
 
+/** The colours of the two sides, as #rrggbb. */
+export type Colors = Record<'allies' | 'axis', string>
+
+export const SIDE_COLORS: Colors = { allies: '#4da3ff', axis: '#ff6a5c' }
+
 /** Which things the map draws; each can be switched off. */
 export interface Visible {
   territory: boolean
@@ -69,6 +74,7 @@ export interface Scene {
   vehicles: readonly Vehicle[]
   deaths: readonly FadingDeath[]
   visible: Visible
+  colors: Colors
   /** Role icons for the markers; plain discs are drawn without them. */
   icons: Icons | null
   /** The marker that was clicked: it gets a ring and a label. */
@@ -88,6 +94,7 @@ export const EMPTY_SCENE: Scene = {
   vehicles: [],
   deaths: [],
   visible: ALL_VISIBLE,
+  colors: SIDE_COLORS,
   icons: null,
   selected: null,
   language: 'en',

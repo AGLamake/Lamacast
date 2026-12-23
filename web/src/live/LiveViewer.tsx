@@ -5,7 +5,7 @@ import { mapName } from '../catalog/names'
 import { fadingAt } from '../file/deaths'
 import { MatchMap } from '../file/MatchMap'
 import { sceneBetween } from '../file/view'
-import { ALL_VISIBLE, type Visible } from '../map/scene'
+import { useDisplay } from '../map/display'
 import { useIcons } from '../map/useIcons'
 import { useMapImage } from '../map/useMapImage'
 import { ChatPanel } from '../panels/ChatPanel'
@@ -59,7 +59,7 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
   const { state, retry } = useStream(url, open)
   const now = useNow(state.status === 'streaming')
   const [selected, setSelected] = useState<string | null>(null)
-  const [visible, setVisible] = useState<Visible>(ALL_VISIBLE)
+  const [display, setDisplay] = useDisplay()
   const { root, layout, board, bare, mapOnly, toggleBoard, toggleFull } = usePanels()
   const icons = useIcons()
 
@@ -85,7 +85,7 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
         activePoints: state.activePoints,
         // Time stands still once the stream is over, and nothing would fade any more.
         deaths: streaming ? fadingAt(state.deaths, time) : [],
-        visible,
+        ...display,
       }),
     [
       frames,
@@ -98,7 +98,7 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
       state.spawns,
       state.activePoints,
       state.deaths,
-      visible,
+      display,
     ],
   )
 
@@ -136,7 +136,8 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
           scene={scene}
           frame={latest}
           onSelect={setSelected}
-          onVisible={setVisible}
+          display={display}
+          onDisplay={setDisplay}
           bare={bare}
           onFullscreen={toggleFull}
         />

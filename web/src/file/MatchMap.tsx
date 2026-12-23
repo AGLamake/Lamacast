@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
 import { type Hover, type MapHandle, MapView } from '../map/MapView'
-import type { Scene, Visible } from '../map/scene'
+import type { Display } from '../map/display'
+import type { Scene } from '../map/scene'
 import { MatchBar } from '../panels/MatchBar'
 import { PlayerCard, PlayerTooltip } from '../panels/PlayerCard'
 import { PlayerSearch } from '../panels/PlayerSearch'
 import type { Frame } from '../recording'
-import { LayerToggles } from './LayerToggles'
+import { DisplaySettings } from './DisplaySettings'
 
 const TOOLTIP_GAP = 16
 
@@ -13,14 +14,23 @@ interface Props {
   scene: Scene
   frame: Frame | null
   onSelect: (id: string | null) => void
-  onVisible: (visible: Visible) => void
+  display: Display
+  onDisplay: (display: Display) => void
   /** Only the map, with nothing over it but the tooltip. */
   bare?: boolean
   onFullscreen?: () => void
 }
 
 /** The map of a match with everything that lies over it: layers, score, search and players. */
-export function MatchMap({ scene, frame, onSelect, onVisible, bare = false, onFullscreen }: Props) {
+export function MatchMap({
+  scene,
+  frame,
+  onSelect,
+  display,
+  onDisplay,
+  bare = false,
+  onFullscreen,
+}: Props) {
   const map = useRef<MapHandle>(null)
   const [hover, setHover] = useState<Hover | null>(null)
   const players = frame?.players ?? []
@@ -39,7 +49,7 @@ export function MatchMap({ scene, frame, onSelect, onVisible, bare = false, onFu
       />
       {!bare && (
         <>
-          <LayerToggles visible={scene.visible} onChange={onVisible} />
+          <DisplaySettings display={display} onChange={onDisplay} />
           {frame && <MatchBar session={frame.session} />}
           <PlayerSearch
             players={players}

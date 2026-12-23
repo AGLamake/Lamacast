@@ -181,6 +181,14 @@ describe('drawMap', () => {
       expect(painted).toEqual(['medic #4da3ff', 'sniper #ff6a5c'])
     })
 
+    it('takes the colours of the sides from the settings', () => {
+      const ctx = new RecordingCtx()
+      const colors = { allies: '#00ff00', axis: '#ffff00' }
+      drawMap(ctx, viewport, far, scene({ markers, colors }))
+      expect(ctx.fills).toContain('#00ff00')
+      expect(ctx.fills).not.toContain('#4da3ff')
+    })
+
     it('draws a dot while the icons are still loading, and for an unknown role', () => {
       const loading = new RecordingCtx()
       drawMap(

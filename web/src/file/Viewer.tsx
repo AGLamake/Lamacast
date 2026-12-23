@@ -4,7 +4,7 @@ import { findLayer, findMap } from '../catalog'
 import { mapName } from '../catalog/names'
 import { type ActiveTimeline, UNKNOWN, buildActiveTimeline } from '../analysis/active'
 import { buildSpawnTimeline, type SpawnTimeline } from '../analysis/spawns'
-import { ALL_VISIBLE, type Visible } from '../map/scene'
+import { useDisplay } from '../map/display'
 import { useMapImage } from '../map/useMapImage'
 import type { RecordedEvent, RecordingReader } from '../recording'
 import { useIcons } from '../map/useIcons'
@@ -42,7 +42,7 @@ export function Viewer({ reader, name, onClose }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const [timeline, setTimeline] = useState<SpawnTimeline | null>(null)
   const [active, setActive] = useState<ActiveTimeline | null>(null)
-  const [visible, setVisible] = useState<Visible>(ALL_VISIBLE)
+  const [display, setDisplay] = useDisplay()
   const { root, layout, board, bare, mapOnly, toggleBoard, toggleFull } = usePanels()
   const [exporting, setExporting] = useState(false)
   const [scores, setScores] = useState<ScoreMark[]>([])
@@ -129,7 +129,7 @@ export function Viewer({ reader, name, onClose }: Props) {
         spawns: timeline?.at(time) ?? [],
         activePoints: active?.at(time) ?? UNKNOWN,
         deaths: fadingAt(deaths, time, since, speed),
-        visible,
+        ...display,
       }),
     [
       frames,
@@ -143,7 +143,7 @@ export function Viewer({ reader, name, onClose }: Props) {
       deaths,
       since,
       speed,
-      visible,
+      display,
     ],
   )
 
@@ -190,7 +190,8 @@ export function Viewer({ reader, name, onClose }: Props) {
           scene={scene}
           frame={frame}
           onSelect={setSelected}
-          onVisible={setVisible}
+          display={display}
+          onDisplay={setDisplay}
           bare={bare}
           onFullscreen={toggleFull}
         />

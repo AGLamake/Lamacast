@@ -46,6 +46,10 @@
     "outposts": "Outposts",
     "vehicles": "Vehicles"
   },
+  "display": {
+    "colors": "Colours",
+    "reset": "Reset the settings"
+  },
   "panels": {
     "kills": "Kills",
     "noKills": "No kills yet",

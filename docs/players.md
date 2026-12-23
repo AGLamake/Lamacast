@@ -26,6 +26,7 @@ Admins may also send you a link that opens the match at once. It looks like
 - Choose the speed on the right of the slider.
 - Turn the mouse wheel to zoom and drag the map to move it. The ◎ button brings it back.
 - Switch territory, points, players, garrisons, outposts and vehicles on and off in the corner of the map.
+  "Colours" below them changes the colours of the sides. The page remembers both.
 
 | Key | Does |
 |---|---|

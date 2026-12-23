@@ -61,6 +61,9 @@ function tint(image: HTMLImageElement, color: string): CanvasImageSource {
   return canvas
 }
 
+/** Colours tried in the settings pile up; past this many painted icons start over. */
+const PAINTED_KEPT = 500
+
 /** Load every icon once, white; `tinted` paints it. */
 export function loadIcons(onLoad: () => void): Icons {
   const images = new Map<string, HTMLImageElement>()
@@ -82,6 +85,7 @@ export function loadIcons(onLoad: () => void): Icons {
       const image = images.get(icon)
       if (!image) return null
       const made = tint(image, color)
+      if (painted.size >= PAINTED_KEPT) painted.clear()
       painted.set(key, made)
       return made
     },

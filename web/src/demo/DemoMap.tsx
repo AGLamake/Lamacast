@@ -4,7 +4,7 @@ import { MODES, type Mode, findMap, layersOf } from '../catalog'
 import { modeName } from '../catalog/names'
 import { MapView, type MapHandle } from '../map/MapView'
 import { UNKNOWN } from '../analysis/active'
-import { ALL_VISIBLE, type Marker, type Scene } from '../map/scene'
+import { ALL_VISIBLE, type Marker, SIDE_COLORS, type Scene } from '../map/scene'
 import { useIcons } from '../map/useIcons'
 import { useMapImage } from '../map/useMapImage'
 
@@ -54,6 +54,7 @@ export function DemoMap() {
       territory: null,
       activePoints: UNKNOWN,
       visible: ALL_VISIBLE,
+      colors: SIDE_COLORS,
       selected,
       language,
     }),
