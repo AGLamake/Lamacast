@@ -2,7 +2,8 @@
 
 Needs the `Game.locres` files of the game, unpacked and named by language into one folder:
 `uv run python scripts/gen_names.py FOLDER` reads en.locres and translates into every other
-language there. Names the game does not translate are listed and left out.
+language there. What the game does not translate is taken from own_names.json; names missing
+there too are listed and left out.
 """
 
 import argparse
@@ -16,12 +17,16 @@ from pathlib import Path
 from typing import Any
 
 CATALOG = Path(__file__).parent.parent / "lamacast" / "catalog"
+OWN_NAMES = Path(__file__).parent / "own_names.json"
 
 MAGIC = bytes.fromhex("0e147475674a03fc4a15909dc3377f1b")
 VERSION = 2
 
 Texts = dict[tuple[str, str], str]
 """The texts of a language by namespace and key."""
+
+Names = dict[str, dict[str, str]]
+"""The translations into a language by kind and catalog key."""
 
 # Where the game keeps the plain name when the same words mean something else elsewhere.
 NAMESPACES = {
@@ -212,11 +217,13 @@ def names_of(catalog: dict[str, Any]) -> dict[str, dict[str, list[str]]]:
     }
 
 
-def translate(catalog: dict[str, Any], translator: Translator) -> dict[str, dict[str, str]]:
-    names: dict[str, dict[str, str]] = {}
+def translate(catalog: dict[str, Any], translator: Translator, own: Names) -> Names:
+    """The names as the game has them, or else our `own`."""
+    names: Names = {}
     for kind, wanted in names_of(catalog).items():
         found = {
-            key: translator.find(english, NAMESPACES.get(kind)) for key, english in wanted.items()
+            key: translator.find(english, NAMESPACES.get(kind)) or own.get(kind, {}).get(key)
+            for key, english in wanted.items()
         }
         names[kind] = {key: text for key, text in found.items() if text}
         missing = [key for key, text in found.items() if not text]
@@ -231,13 +238,14 @@ def main() -> None:
     parser.add_argument("folder", type=Path, help="holds en.locres, ru.locres and so on")
     folder = parser.parse_args().folder
     catalog = json.loads((CATALOG / "catalog.json").read_text("utf-8"))
+    own = json.loads(OWN_NAMES.read_text("utf-8"))
     english = read_locres((folder / "en.locres").read_bytes())
     names = {}
     for path in sorted(folder.glob("*.locres")):
         if path.stem != "en":
             print(f"== {path.stem}")
             translator = Translator(english, read_locres(path.read_bytes()))
-            names[path.stem] = translate(catalog, translator)
+            names[path.stem] = translate(catalog, translator, own.get(path.stem, {}))
     output = CATALOG / "names.json"
     output.write_text(json.dumps(names, indent=1, ensure_ascii=False) + "\n", "utf-8", newline="\n")
     print(f"wrote {output}")

@@ -1,11 +1,20 @@
 import json
+import re
 import struct
 from pathlib import Path
 
 import pytest
 
 from lamacast.catalog import load_catalog
-from scripts.gen_names import MAGIC, LetterCase, Translator, names_of, read_locres
+from scripts.gen_names import (
+    MAGIC,
+    OWN_NAMES,
+    LetterCase,
+    Translator,
+    names_of,
+    read_locres,
+    translate,
+)
 
 CATALOG = Path(__file__).parent.parent / "lamacast" / "catalog"
 RUSSIAN = json.loads((CATALOG / "names.json").read_text("utf-8"))["ru"]
@@ -86,6 +95,31 @@ def test_translations_belong_to_the_catalog() -> None:
 def test_these_are_translated_in_full(kind: str) -> None:
     wanted = names_of(json.loads((CATALOG / "catalog.json").read_text("utf-8")))
     assert RUSSIAN[kind].keys() == wanted[kind].keys()
+
+
+def test_every_point_is_translated_but_the_strongpoints() -> None:
+    wanted = names_of(json.loads((CATALOG / "catalog.json").read_text("utf-8")))["points"]
+    left = wanted.keys() - RUSSIAN["points"].keys()
+    assert [name for name in left if not re.fullmatch(r"WN\d+", name)] == []
+
+
+def test_our_own_names_belong_to_the_catalog() -> None:
+    wanted = names_of(json.loads((CATALOG / "catalog.json").read_text("utf-8")))
+    for language in json.loads(OWN_NAMES.read_text("utf-8")).values():
+        for kind, names in language.items():
+            assert names.keys() <= wanted[kind].keys(), kind
+
+
+def test_the_game_goes_before_our_own_names() -> None:
+    points = [{"name": "Foy"}, {"name": "Water Mill"}, {"name": "WN73"}]
+    catalog = {
+        "layers": [{"mode": "warfare", "layout": {"sectors": [points]}}],
+        **{kind: [] for kind in ("maps", "factions", "roles", "loadouts", "weapons", "vehicles")},
+    }
+    game = Translator({("SectorNames", "a"): "FOY"}, {("SectorNames", "a"): "Фой"})
+    own = {"points": {"Foy": "Фуа", "Water Mill": "Водяная мельница"}}
+    names = translate(catalog, game, own)
+    assert names["points"] == {"Foy": "Фой", "Water Mill": "Водяная мельница"}
 
 
 # As the server and CRCON report them.
