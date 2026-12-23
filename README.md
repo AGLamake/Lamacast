@@ -3,8 +3,7 @@
 Live map and match replays for Hell Let Loose. Lamacast only watches and records: the game
 server receives read-only RCON commands and nothing else.
 
-> Work in progress. The Python core is taking shape; the current usable viewer is the
-> pygame prototype in `prototype/`.
+> Work in progress: the desktop app and the web viewer work, there is no release yet.
 
 ## What is here
 
@@ -12,7 +11,6 @@ server receives read-only RCON commands and nothing else.
   `.lcast` recording format, Discord bot.
 - `tools/` — standalone helpers, such as the RCON data collector.
 - `web/` — web interface (React, TypeScript, Tailwind), see its [README](web/README.md).
-- `prototype/` — the pygame prototype, see its [README](prototype/README.md).
 - `tests/` — tests for the core.
 
 ## Development
@@ -26,7 +24,7 @@ uv run ruff check . && uv run mypy
 ```
 
 Record a match from a server you can reach over RCON (reading commands only), convert
-recordings of the old prototype and write the full match log of a recording as a text file
+`.jsonl` recordings of the old pygame prototype and write the full match log of a recording as a text file
 (the same line format as HLL Log Utilities; the viewer has a "Download log" button too):
 
 ```bash

@@ -1,9 +1,0 @@
-cffi==2.0.0
-cryptography==47.0.0
-numpy==2.2.6
-opencv-python==4.13.0.92
-pycparser==3.0
-pygame==2.6.1
-PyYAML==6.0.3
-typing_extensions==4.15.0
-websocket-client==1.9.0

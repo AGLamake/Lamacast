@@ -17,8 +17,8 @@ a = Analysis(
         *collect_data_files("lamacast"),
         *collect_data_files("hllrcon"),
     ],
-    # Installed beside the core for the prototype and for development, never used by the app.
-    excludes=["pygame", "tkinter", "numpy", "PIL", "mypy", "mypyc", "ast_serialize", "pytest", "_pytest", "discord"],
+    # May be installed beside the core for development, never used by the app.
+    excludes=["tkinter", "numpy", "PIL", "mypy", "mypyc", "ast_serialize", "pytest", "_pytest", "discord"],
 )
 pyz = PYZ(a.pure)
 exe = EXE(

@@ -1,6 +1,0 @@
-Servers: # A list of game servers to observe.
-    - Host: 0.0.0.0 # The IP address of the game server
-      Port: 27230 # The RCON port of the game server (usually it can be found in the GSP console)
-      Password: rcon_pwd # The RCON password of the game server (usually in the GSP console as well)
-      CrconWsUrl: ws://your-crcon-host:4000/content/logs # The WebSocket URL for CRCON logs
-      CrconApiToken: your_api_token # The API token for CRCON
