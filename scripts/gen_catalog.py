@@ -10,6 +10,7 @@ from typing import Any
 from hllrcon.data import (
     HLLFaction,
     HLLLayer,
+    HLLLoadout,
     HLLMap,
     HLLRole,
     HLLVehicle,
@@ -109,6 +110,11 @@ def dump_role(role: HLLRole) -> dict[str, Any]:
     }
 
 
+def dump_loadouts() -> list[dict[str, Any]]:
+    """The game reports a loadout by its name alone, and many roles share one."""
+    return [{"name": name} for name in sorted({loadout.name for loadout in HLLLoadout.all()})]
+
+
 def dump_faction(faction: HLLFaction) -> dict[str, Any]:
     return {
         "id": faction.id,
@@ -128,6 +134,7 @@ def build() -> dict[str, Any]:
         "layers": [dump_layer(layer) for layer in HLLLayer.all()],
         "factions": [dump_faction(f) for f in HLLFaction.all()],
         "roles": [dump_role(r) for r in HLLRole.all()],
+        "loadouts": dump_loadouts(),
         "weapons": [dump_weapon(w) for w in HLLWeapon.all()] + EXTRA_WEAPONS,
         "vehicles": [dump_vehicle(v) for v in HLLVehicle.all()],
     }

@@ -75,6 +75,13 @@ class Role:
 
 
 @dataclass(frozen=True, slots=True)
+class Loadout:
+    """A set of equipment for a role, such as "Point Man"."""
+
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
 class Vehicle:
     id: str
     name: str

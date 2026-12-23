@@ -1,4 +1,7 @@
-"""Lookup of game data; the data itself is generated from hllrcon by scripts/gen_catalog.py."""
+"""Lookup of game data; the data itself is generated from hllrcon by scripts/gen_catalog.py.
+
+names.json next to it holds the translations of the names, made by scripts/gen_names.py.
+"""
 
 import json
 from dataclasses import dataclass
@@ -11,6 +14,7 @@ from lamacast.catalog.entries import (
     GameMap,
     Layer,
     Layout,
+    Loadout,
     Objective,
     Role,
     Vehicle,
@@ -27,6 +31,7 @@ class Catalog:
     layers: tuple[Layer, ...]
     factions: tuple[Faction, ...]
     roles: tuple[Role, ...]
+    loadouts: tuple[Loadout, ...]
     weapons: tuple[Weapon, ...]
     vehicles: tuple[Vehicle, ...]
 
@@ -50,6 +55,9 @@ class Catalog:
         if isinstance(key, int):
             return next((r for r in self.roles if r.id == key), None)
         return self._roles.get(key.lower())
+
+    def loadout(self, name: str) -> Loadout | None:
+        return self._loadouts.get(name.lower())
 
     def vehicle(self, vehicle_id: str) -> Vehicle | None:
         return self._vehicles.get(vehicle_id.lower())
@@ -78,6 +86,10 @@ class Catalog:
     @cached_property
     def _roles(self) -> dict[str, Role]:
         return {name.lower(): r for r in self.roles for name in (r.name, *r.aliases)}
+
+    @cached_property
+    def _loadouts(self) -> dict[str, Loadout]:
+        return {loadout.name.lower(): loadout for loadout in self.loadouts}
 
     @cached_property
     def _vehicles(self) -> dict[str, Vehicle]:
@@ -139,6 +151,7 @@ def load_catalog() -> Catalog:
             Faction(f["id"], f["name"], f["short_name"], Side(f["side"])) for f in data["factions"]
         ),
         roles=tuple(_role(r) for r in data["roles"]),
+        loadouts=tuple(Loadout(**loadout) for loadout in data["loadouts"]),
         weapons=tuple(_weapon(w) for w in data["weapons"]),
         vehicles=tuple(Vehicle(**v) for v in data["vehicles"]),
     )

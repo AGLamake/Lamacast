@@ -1,4 +1,4 @@
-"""Game data: maps and layouts, factions, roles, weapons and vehicles."""
+"""Game data: maps and layouts, factions, roles, loadouts, weapons and vehicles."""
 
 from lamacast.catalog.catalog import Catalog, load_catalog
 from lamacast.catalog.entries import (
@@ -6,6 +6,7 @@ from lamacast.catalog.entries import (
     GameMap,
     Layer,
     Layout,
+    Loadout,
     Objective,
     Role,
     Vehicle,
@@ -18,6 +19,7 @@ __all__ = [
     "GameMap",
     "Layer",
     "Layout",
+    "Loadout",
     "Objective",
     "Role",
     "Vehicle",
