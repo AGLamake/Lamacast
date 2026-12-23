@@ -30,6 +30,8 @@ You need a recording, a file ending in `.lcast`. Ask the admins of the server yo
 | F | full screen |
 | ← → | 10 seconds back or forward |
 
+More in [Watch a match](docs/players.md).
+
 Click a player to see their role, kills and deaths, and to follow them. "Download log" saves the whole
 match as a text file.
 
@@ -44,9 +46,11 @@ The desktop app is for admins: it needs access to the server. It runs on Windows
 2. Press "Add server" and choose the connection:
    - **RCON**: the address and RCON port, such as `203.0.113.5:7779`, and the RCON password. All three
      are in the panel of your hosting.
-   - **CRCON**: the address of your CRCON, such as `https://crcon.example:8010`, and an API token. A user
+   - **CRCON**: the address of your CRCON, such as `https://crcon.example`, and an API token. A user
      with view-only permissions is enough, so the RCON password stays with you.
 3. Press "Connect" to see the match live, and "Record" to save it. "Open folder" shows the recordings.
+
+Step by step, with the CRCON user and token: [Connect your server](docs/admins.md).
 
 A live view shows both teams in real time, so keep it to admins who are not playing. Recordings hold
 player IDs and the whole chat: think of that before you share them.
@@ -90,7 +94,7 @@ Record a match from a server you can reach over RCON (reading commands only), co
 export LAMACAST_RCON_PASSWORD=...        # or you will be asked
 uv run lamacast record --host 203.0.113.5 --port 7779
 export LAMACAST_CRCON_TOKEN=...          # or through CRCON, with a view-only token
-uv run lamacast record --crcon https://crcon.example:8010
+uv run lamacast record --crcon https://crcon.example
 uv run lamacast convert recordings/ -o converted/
 uv run lamacast export-log match.lcast --utc-offset 3   # times in UTC+3
 ```
