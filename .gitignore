@@ -13,6 +13,7 @@ build/
 dist/
 
 # Local config and secrets
+.env
 config.yml
 sessions.json
 

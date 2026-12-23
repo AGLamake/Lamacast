@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "A form label, a made-up test password and the sample key of RFC 6455"
+regexTarget = "match"
+regexes = [
+    '''password", max_length''',
+    '''s3cret-pw-xyz''',
+    '''dGhlIHNhbXBsZSBub25jZQ==''',
+]
