@@ -2,7 +2,7 @@ import { objectivesOf } from '../catalog'
 import { type Camera, type Viewport, WORLD_LIMIT, toScreen, zoomLevel } from './camera'
 import type { VehicleKind } from '../analysis/vehicles'
 import { type Icons, roleIcon } from './icons'
-import type { Marker, Scene, Side } from './scene'
+import { DEATH_MS, type FadingDeath, type Marker, type Scene, type Side } from './scene'
 
 /** The part of CanvasRenderingContext2D the map uses; tests give a recording stand-in. */
 export interface Ctx {
@@ -43,8 +43,10 @@ export function drawMap(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Sce
   if (scene.visible.points) drawPoints(ctx, viewport, camera, scene)
   drawSpawns(ctx, viewport, camera, scene)
   drawVehicles(ctx, viewport, camera, scene)
-  if (scene.visible.players) drawMarkers(ctx, viewport, camera, scene)
-  else drawSelected(ctx, viewport, camera, scene)
+  if (scene.visible.players) {
+    drawMarkers(ctx, viewport, camera, scene)
+    drawDeaths(ctx, viewport, camera, scene)
+  } else drawSelected(ctx, viewport, camera, scene)
 }
 
 function drawImageLayer(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
@@ -312,6 +314,45 @@ function badge(
     const size = SPAWN_HALF * 1.5
     ctx.drawImage(image, x - size / 2, y - size / 2, size, size)
   }
+}
+
+const TRACE_COLOR = '#ffc832'
+const TRACE_FADE = 600
+const CROSS_HALF = 6
+
+/** A line from the killer that fades quickly and a cross where the victim fell that fades slower. */
+function drawDeaths(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
+  ctx.save()
+  for (const death of scene.deaths) {
+    const [x, y] = toScreen(camera, viewport, death.x, death.y)
+    if (death.from && death.age < TRACE_FADE) {
+      const [fromX, fromY] = toScreen(camera, viewport, death.from.x, death.from.y)
+      ctx.globalAlpha = 1 - death.age / TRACE_FADE
+      ctx.strokeStyle = TRACE_COLOR
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(fromX, fromY)
+      ctx.lineTo(x, y)
+      ctx.stroke()
+    }
+    drawCross(ctx, x, y, death)
+  }
+  ctx.restore()
+}
+
+function drawCross(ctx: Ctx, x: number, y: number, { age, side }: FadingDeath): void {
+  ctx.globalAlpha = Math.max(1 - age / DEATH_MS, 0)
+  ctx.beginPath()
+  ctx.moveTo(x - CROSS_HALF, y - CROSS_HALF)
+  ctx.lineTo(x + CROSS_HALF, y + CROSS_HALF)
+  ctx.moveTo(x + CROSS_HALF, y - CROSS_HALF)
+  ctx.lineTo(x - CROSS_HALF, y + CROSS_HALF)
+  ctx.lineWidth = 6
+  ctx.strokeStyle = OUTLINE
+  ctx.stroke()
+  ctx.lineWidth = 3
+  ctx.strokeStyle = SIDE_COLOR[side]
+  ctx.stroke()
 }
 
 /** A ring around the clicked player and a label with who they are. */

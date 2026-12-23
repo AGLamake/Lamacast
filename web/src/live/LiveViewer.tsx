@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { findLayer, findMap } from '../catalog'
+import { fadingAt } from '../file/deaths'
 import { MatchMap } from '../file/MatchMap'
 import { sceneBetween } from '../file/view'
 import { ALL_VISIBLE, type Visible } from '../map/scene'
@@ -65,14 +66,24 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
     () => (before && latest ? { before, after: latest } : null),
     [before, latest],
   )
-  const time = state.status === 'streaming' ? shownTime(state, now) : (latest?.t ?? 0)
+  const streaming = state.status === 'streaming'
+  const time = streaming ? shownTime(state, now) : (latest?.t ?? 0)
   const map = latest ? findMap(findLayer(latest.session.map)?.map ?? '') : undefined
   const image = useMapImage(map)
   const kills = useMemo(() => killsOf(state.events), [state.events])
   const chat = useMemo(() => chatOf(state.events), [state.events])
   const scene = useMemo(
-    () => sceneBetween(frames, time, { image, icons, selected, spawns: state.spawns, visible }),
-    [frames, time, image, icons, selected, state.spawns, visible],
+    () =>
+      sceneBetween(frames, time, {
+        image,
+        icons,
+        selected,
+        spawns: state.spawns,
+        // Time stands still once the stream is over, and nothing would fade any more.
+        deaths: streaming ? fadingAt(state.deaths, time) : [],
+        visible,
+      }),
+    [frames, time, streaming, image, icons, selected, state.spawns, state.deaths, visible],
   )
 
   return (

@@ -16,6 +16,7 @@ import { usePanels } from '../panels/usePanels'
 import { scoreMarks, type ScoreMark } from '../replay/marks'
 import { Timeline } from '../replay/Timeline'
 import { usePlayback } from '../replay/usePlayback'
+import { type Death, fadingAt, findDeaths } from './deaths'
 import { MatchMap } from './MatchMap'
 import { covers, surrounding } from './surrounding'
 import { sceneBetween } from './view'
@@ -41,6 +42,7 @@ export function Viewer({ reader, name, onClose }: Props) {
   const { board, bare, toggleBoard } = usePanels()
   const [exporting, setExporting] = useState(false)
   const [scores, setScores] = useState<ScoreMark[]>([])
+  const [deaths, setDeaths] = useState<Death[]>([])
   const requested = useRef(0)
   const applied = useRef(0)
   const [events, setEvents] = useState<RecordedEvent[]>([])
@@ -89,10 +91,18 @@ export function Viewer({ reader, name, onClose }: Props) {
   }, [reader, time, frames])
 
   const playback = usePlayback(duration, time, setTime)
-  const step = (direction: 1 | -1) =>
-    setTime((now) => Math.min(duration, Math.max(0, now + direction * STEP_MS)))
+  const step = (direction: 1 | -1) => playback.skip(direction * STEP_MS)
   useHotkeys({ ArrowLeft: () => step(-1), ArrowRight: () => step(1) })
   const kills = useMemo(() => killsOf(events), [events])
+  useEffect(() => {
+    let current = true
+    void findDeaths(kills, reader.frames()).then((value) => current && setDeaths(value))
+    return () => {
+      current = false
+    }
+  }, [reader, kills])
+
+  const { since, speed } = playback
   const chat = useMemo(() => chatOf(events), [events])
   const frame = frames?.before ?? null
   const map = frame ? findMap(findLayer(frame.session.map)?.map ?? '') : undefined
@@ -104,9 +114,10 @@ export function Viewer({ reader, name, onClose }: Props) {
         icons,
         selected,
         spawns: timeline?.at(time) ?? [],
+        deaths: fadingAt(deaths, time, since, speed),
         visible,
       }),
-    [frames, time, image, icons, selected, timeline, visible],
+    [frames, time, image, icons, selected, timeline, deaths, since, speed, visible],
   )
 
   return (
@@ -171,8 +182,8 @@ export function Viewer({ reader, name, onClose }: Props) {
           kills={kills}
           scores={scores}
           playing={playback.playing}
-          speed={playback.speed}
-          onSeek={setTime}
+          speed={speed}
+          onSeek={playback.seek}
           onStep={step}
           onToggle={playback.toggle}
           onSpeed={playback.setSpeed}

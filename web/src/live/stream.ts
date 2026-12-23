@@ -1,4 +1,6 @@
 import type { PlayerSide, Spawn } from '../analysis/spawns'
+import { type Death, deathsBetween } from '../file/deaths'
+import { killsOf } from '../panels/feed'
 import type { Frame, RecordedEvent } from '../recording'
 import type { Json } from '../recording/types'
 
@@ -19,6 +21,8 @@ export interface StreamState {
   /** Milliseconds between the arrival of the frame before and the latest one; 0 if unknown. */
   gap: number
   events: RecordedEvent[]
+  /** Deaths seen since the snapshot; what came with it has no frames to place it by. */
+  deaths: Death[]
   spawns: Spawn[]
   reason: string | null
 }
@@ -31,6 +35,7 @@ export const INITIAL: StreamState = {
   arrived: 0,
   gap: 0,
   events: [],
+  deaths: [],
   spawns: [],
   reason: null,
 }
@@ -75,19 +80,25 @@ export function receive(state: StreamState, message: Json, now: number): StreamS
         arrived: now,
         gap: 0,
         events: message.events as RecordedEvent[],
+        deaths: [],
         spawns: spawnsOf(message.spawns),
       }
     }
-    case 'update':
+    case 'update': {
+      const frame = message.frame as Frame
+      const before = state.latest ?? frame
+      const events = message.events as RecordedEvent[]
       return {
         ...state,
-        before: state.latest ?? (message.frame as Frame),
-        latest: message.frame as Frame,
+        before,
+        latest: frame,
         arrived: now,
         gap: state.latest ? now - state.arrived : 0,
-        events: [...state.events, ...(message.events as RecordedEvent[])],
+        events: [...state.events, ...events],
+        deaths: [...state.deaths, ...deathsBetween(killsOf(events), before, frame)],
         spawns: spawnsOf(message.spawns),
       }
+    }
     case 'end':
       return { ...state, status: 'ended', reason: String(message.reason) }
     default:

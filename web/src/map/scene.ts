@@ -18,6 +18,21 @@ export interface Marker {
   unit: string
 }
 
+/** How long a death stays on the map, in milliseconds of watching. */
+export const DEATH_MS = 1500
+
+/** Someone who has just been killed. */
+export interface FadingDeath {
+  /** World centimetres. */
+  x: number
+  y: number
+  side: Side
+  /** Where the killer was, if that is known. */
+  from: { x: number; y: number } | null
+  /** Milliseconds it has been on the screen. */
+  age: number
+}
+
 /** Which things the map draws; each can be switched off. */
 export interface Visible {
   territory: boolean
@@ -48,6 +63,7 @@ export interface Scene {
   markers: readonly Marker[]
   spawns: readonly Spawn[]
   vehicles: readonly Vehicle[]
+  deaths: readonly FadingDeath[]
   visible: Visible
   /** Role icons for the markers; plain discs are drawn without them. */
   icons: Icons | null
@@ -63,6 +79,7 @@ export const EMPTY_SCENE: Scene = {
   markers: [],
   spawns: [],
   vehicles: [],
+  deaths: [],
   visible: ALL_VISIBLE,
   icons: null,
   selected: null,

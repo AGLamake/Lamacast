@@ -100,6 +100,15 @@ describe('stream state', () => {
     expect(after.events.map((event) => event.t)).toEqual([4000, 4500, 5500])
   })
 
+  it('places the deaths of an update, but not the history of a snapshot', () => {
+    const after = play(
+      hello,
+      { type: 'snapshot', ...state(5000, [kill(4500)]) },
+      { type: 'update', ...state(6000, [kill(5500)]) },
+    )
+    expect(after.deaths).toEqual([{ t: 5500, side: 'axis', x: 5000, y: 0, from: { x: 0, y: 0 } }])
+  })
+
   it('takes the spawn points the server found', () => {
     const spawn = { x: 10, y: 20, side: 'axis', kind: 'garrison', last_seen: 900, count: 4 }
     const after = play(hello, {

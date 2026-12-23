@@ -15,6 +15,7 @@ export class RecordingCtx implements Ctx {
   images: { x: number; y: number; w: number; h: number }[] = []
   rects: { x: number; y: number; w: number; h: number; color: string }[] = []
   lines = 0
+  strokes: { color: string; alpha: number }[] = []
   clears = 0
 
   save(): void {}
@@ -33,7 +34,9 @@ export class RecordingCtx implements Ctx {
   arc(x: number, y: number, r: number): void {
     this.arcs.push({ x, y, r })
   }
-  stroke(): void {}
+  stroke(): void {
+    this.strokes.push({ color: String(this.strokeStyle), alpha: this.globalAlpha })
+  }
   fill(): void {}
   drawImage(_image: CanvasImageSource, x: number, y: number, w: number, h: number): void {
     this.images.push({ x, y, w, h })

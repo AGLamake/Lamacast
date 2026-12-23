@@ -154,6 +154,38 @@ describe('drawMap', () => {
     })
   })
 
+  describe('deaths', () => {
+    const TRACE = '#ffc832'
+    const AXIS = '#ff6a5c'
+    const from = { x: -5000, y: 0 }
+    const strokesAt = (age: number, over: Partial<Scene> = {}) => {
+      const ctx = new RecordingCtx()
+      const deaths = [{ x: 0, y: 0, side: 'axis' as const, from, age }]
+      drawMap(ctx, viewport, centeredCamera(viewport), scene({ deaths, ...over }))
+      const alphaOf = (color: string) => ctx.strokes.find((s) => s.color === color)?.alpha
+      return { trace: alphaOf(TRACE), cross: alphaOf(AXIS) }
+    }
+
+    it('draws a line from the killer and a cross in the colour of the victim', () => {
+      expect(strokesAt(0)).toEqual({ trace: 1, cross: 1 })
+    })
+
+    it('fades the line first and the cross after it', () => {
+      expect(strokesAt(300)).toEqual({ trace: 0.5, cross: 0.8 })
+      expect(strokesAt(750)).toEqual({ trace: undefined, cross: 0.5 })
+    })
+
+    it('draws only the cross when the killer is not on the map', () => {
+      const deaths = [{ x: 0, y: 0, side: 'axis' as const, from: null, age: 0 }]
+      expect(strokesAt(0, { deaths })).toEqual({ trace: undefined, cross: 1 })
+    })
+
+    it('hides them together with the players', () => {
+      const visible = { ...ALL_VISIBLE, players: false }
+      expect(strokesAt(0, { visible })).toEqual({ trace: undefined, cross: undefined })
+    })
+  })
+
   describe('spawn points and vehicles', () => {
     const image = {} as CanvasImageSource
     const icons = { get: () => image, tinted: () => image }

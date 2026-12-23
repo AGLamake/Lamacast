@@ -3,7 +3,7 @@ import { territoryOf } from '../analysis/territory'
 import type { Spawn } from '../analysis/spawns'
 import type { Vehicle } from '../analysis/vehicles'
 import type { Icons } from '../map/icons'
-import type { Marker, Scene, Side, Visible } from '../map/scene'
+import type { FadingDeath, Marker, Scene, Side, Visible } from '../map/scene'
 import type { Frame } from '../recording'
 
 function sideOf(value: string): Side {
@@ -39,6 +39,7 @@ export function sceneOf(
     selected: string | null
     spawns: readonly Spawn[]
     vehicles: readonly Vehicle[]
+    deaths: readonly FadingDeath[]
     visible: Visible
   },
 ): Scene {
