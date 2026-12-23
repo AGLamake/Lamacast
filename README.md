@@ -76,6 +76,9 @@ These can be wrong now and then.
 - `web/` — web interface (React, TypeScript, Tailwind), see its [README](web/README.md).
 - `tests/` — tests for the core.
 
+How the parts fit together and where to add a source or a panel: [Architecture](docs/architecture.md).
+Formats: [`.lcast` recordings](docs/lcast.md) and [the WebSocket stream](docs/protocol.md).
+
 ## Development
 
 Python 3.12 and [uv](https://docs.astral.sh/uv/).

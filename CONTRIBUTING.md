@@ -22,6 +22,9 @@ uv sync
 cd web && npm ci && cd ..
 ```
 
+[Architecture](docs/architecture.md) shows how the parts fit together and where to add a source, a panel or an
+event.
+
 Run the same checks as CI before you open a pull request:
 
 ```bash
