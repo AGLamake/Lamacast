@@ -2,15 +2,17 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PlayerName } from './KillFeed'
 import { clock } from './clock'
-import type { ChatLine, Channel } from './feed'
+import type { AdminLine, ChatLine, Channel } from './feed'
 
 type Filter = 'all' | Channel
 const FILTERS: Filter[] = ['all', 'team', 'unit']
 
-/** The latest chat lines, with a switch for all messages, team chat or squad chat. */
-export function ChatPanel({ lines }: { lines: readonly ChatLine[] }) {
+/** The latest chat lines, with a switch for all of them, team chat or squad chat; admin actions are among all. */
+export function ChatPanel({ lines }: { lines: readonly (ChatLine | AdminLine)[] }) {
   const { t } = useTranslation()
   const [filter, setFilter] = useState<Filter>('all')
+  const adminText = ({ action, reason }: AdminLine) =>
+    t(`panels.admin.${action}`) + (reason && ` (${reason})`)
   const shown = filter === 'all' ? lines : lines.filter((line) => line.channel === filter)
 
   return (
@@ -37,10 +39,16 @@ export function ChatPanel({ lines }: { lines: readonly ChatLine[] }) {
       <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto text-sm">
         {shown.length === 0 && <li className="text-slate-500">{t('panels.noChat')}</li>}
         {shown.map((line, index) => (
-          <li key={`${line.t}-${index}`} className="break-words">
+          <li
+            key={`${line.t}-${index}`}
+            className={`break-words ${line.channel === 'admin' ? 'border-l-2 border-amber-400 pl-2 text-amber-400' : ''}`}
+          >
             <span className="tabular-nums text-slate-500">{clock(line.t)}</span>{' '}
-            <span className="text-xs text-slate-500">[{t(`panels.channels.${line.channel}`)}]</span>{' '}
-            <PlayerName who={line.player} />: {line.text}
+            <span className={`text-xs ${line.channel === 'admin' ? '' : 'text-slate-500'}`}>
+              [{t(`panels.channels.${line.channel}`)}]
+            </span>{' '}
+            <PlayerName who={line.player} />:{' '}
+            {line.channel === 'admin' ? adminText(line) : line.text}
           </li>
         ))}
       </ul>

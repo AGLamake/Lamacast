@@ -61,7 +61,14 @@
     "channels": {
       "all": "All",
       "team": "Team",
-      "unit": "Squad"
+      "unit": "Squad",
+      "admin": "Admin"
+    },
+    "admin": {
+      "camEntered": "entered admin camera",
+      "camLeft": "left admin camera",
+      "kick": "kicked",
+      "ban": "banned"
     }
   },
   "match": {

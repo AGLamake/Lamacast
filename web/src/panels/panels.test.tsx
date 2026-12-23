@@ -4,7 +4,7 @@ import { I18nextProvider } from 'react-i18next'
 import i18n from '../i18n'
 import { ChatPanel } from './ChatPanel'
 import { KillFeed } from './KillFeed'
-import type { ChatLine, KillLine } from './feed'
+import type { AdminLine, ChatLine, KillLine } from './feed'
 
 const allies = { id: '1', name: 'Anna', side: 'allies' as const }
 const axis = { id: '2', name: 'Xaver', side: 'axis' as const }
@@ -80,6 +80,20 @@ describe('ChatPanel', () => {
     expect(screen.getByText(/attack A/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: 'All' }))
     expect(screen.getAllByRole('listitem')).toHaveLength(3)
+  })
+
+  it('marks what the admins did and keeps it out of the channels', async () => {
+    const boris = { id: '', name: 'Boris', side: 'none' as const }
+    const admin: AdminLine[] = [
+      { t: 4000, player: allies, channel: 'admin', action: 'camEntered', reason: '' },
+      { t: 5000, player: boris, channel: 'admin', action: 'kick', reason: 'AFK' },
+    ]
+    wrap(<ChatPanel lines={[...lines, ...admin]} />)
+    const rows = screen.getAllByRole('listitem')
+    expect(rows[3]).toHaveTextContent('0:00:04 [Admin] Anna: entered admin camera')
+    expect(rows[4]).toHaveTextContent('0:00:05 [Admin] Boris: kicked (AFK)')
+    await userEvent.click(screen.getByRole('radio', { name: 'Team' }))
+    expect(screen.queryByText(/Boris/)).toBeNull()
   })
 
   it('shows text as text, not as markup', () => {

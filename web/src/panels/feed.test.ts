@@ -54,8 +54,28 @@ describe('chatOf', () => {
     expect(lines.map((line) => line.channel)).toEqual(['team', 'unit'])
   })
 
+  it('puts admin camera, kicks and bans among the messages', () => {
+    const base = { at: null, player: who('1') }
+    const lines = chatOf([
+      { ...base, type: 'admin_cam', t: 1, entered: true },
+      chat(2, 'team'),
+      { ...base, type: 'admin_cam', t: 3, entered: false },
+      { type: 'kick', t: 4, at: null, name: 'Boris', reason: 'AFK' },
+      { type: 'ban', t: 5, at: null, name: 'Carl' },
+      { type: 'kick', t: 6, at: null },
+      { type: 'admin_cam', t: 7, at: null, player: null, entered: true },
+    ])
+    expect(lines.map((line) => line.t)).toEqual([1, 2, 3, 4, 5])
+    expect(lines[0]).toMatchObject({ channel: 'admin', action: 'camEntered' })
+    expect(lines[2]).toMatchObject({ channel: 'admin', action: 'camLeft' })
+    expect(lines[3]).toMatchObject({ action: 'kick', reason: 'AFK', player: { name: 'Boris' } })
+    expect(lines[4]).toMatchObject({ action: 'ban', reason: '' })
+  })
+
   it('keeps the text as it is', () => {
-    expect(chatOf([chat(1, 'team', '<script>x</script>')])[0].text).toBe('<script>x</script>')
+    expect(chatOf([chat(1, 'team', '<script>x</script>')])[0]).toMatchObject({
+      text: '<script>x</script>',
+    })
   })
 })
 
