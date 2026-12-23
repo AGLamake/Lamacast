@@ -1,0 +1,23 @@
+name: Idea
+description: Something Lamacast could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need it for
+      description: Tell us about the situation, not only the feature. English or Russian.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work
+  - type: dropdown
+    id: who
+    attributes:
+      label: You are
+      options:
+        - A player
+        - A server admin
+        - A developer

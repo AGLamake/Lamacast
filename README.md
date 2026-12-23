@@ -148,6 +148,11 @@ the user's profile without admin rights (and WebView2 if it is missing), a porta
 any folder. The installed app downloads newer releases in the background and puts them in place
 when its window is closed; `LAMACAST_UPDATES` points it at a folder of releases to try one first.
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Report
+security problems [privately](SECURITY.md).
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Third-party notices are in [NOTICE](NOTICE).

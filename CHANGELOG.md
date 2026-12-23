@@ -1,0 +1,19 @@
+# Changelog
+
+Notable changes in each release. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+The first release, 0.1.0, is being prepared.
+
+### Added
+
+- Replays of `.lcast` recordings in the browser: tactical map, players, capture points, territory, kills,
+  chat and a scoreboard.
+- Garrisons, outposts, vehicles and active capture points, worked out from the movements of players.
+- Desktop app for Windows: saved servers, live view, recording, updates.
+- Connections over RCON and CRCON, with read-only commands.
+- Command line: record, convert, stream a match and export its log as text.
+- Discord bot that records matches for a community.
+- English and Russian interface, with the names used in the game.

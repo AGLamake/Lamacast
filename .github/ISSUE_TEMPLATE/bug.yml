@@ -1,0 +1,51 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Do not post passwords, tokens or server addresses. For a security problem use the
+        [private form](https://github.com/AGLamake/Lamacast/security/advisories/new).
+        You can write in English or Russian.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: And what did you expect? A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to repeat it
+      placeholder: |
+        1. Open a recording
+        2. Move the slider to 0:20:00
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Website
+        - Desktop app
+        - Command line
+        - Discord bot
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and system
+      placeholder: Lamacast 0.1.0, Windows 11, Chrome 143
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: >
+        The app writes it to `%LocalAppData%\Lamacast\app.log`. Look through it first and remove
+        addresses and names you do not want to share.
+      render: text
