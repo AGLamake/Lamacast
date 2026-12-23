@@ -215,6 +215,42 @@ describe('hotkeys', () => {
     expect(screen.getByRole('slider')).toBeInTheDocument()
   })
 
+  it('puts the map on the whole screen with F or the button, and back', async () => {
+    let shown: Element | null = null
+    const show = (element: Element | null) => {
+      shown = element
+      document.dispatchEvent(new Event('fullscreenchange'))
+      return Promise.resolve()
+    }
+    const requested = vi.fn(function (this: Element) {
+      return show(this)
+    })
+    Object.defineProperties(document, {
+      fullscreenEnabled: { configurable: true, value: true },
+      fullscreenElement: { configurable: true, get: () => shown },
+      exitFullscreen: { configurable: true, value: () => show(null) },
+    })
+    Object.defineProperty(Element.prototype, 'requestFullscreen', {
+      configurable: true,
+      value: requested,
+    })
+    renderApp()
+    await choose('warfare.lcast')
+    await screen.findByRole('region', { name: 'Match' })
+    const toolbar = screen.getByRole('button', { name: 'Close' }).parentElement
+    await userEvent.keyboard('f')
+    expect(requested).toHaveBeenCalledTimes(1)
+    expect(toolbar).toHaveClass('hidden')
+    expect(shown).toContainElement(screen.getByRole('region', { name: 'Match' }))
+    expect(shown).toContainElement(screen.getByRole('slider'))
+    await userEvent.click(screen.getByRole('button', { name: 'Full screen and back (F)' }))
+    expect(shown).toBeNull()
+    expect(toolbar).not.toHaveClass('hidden')
+    for (const name of ['fullscreenEnabled', 'fullscreenElement', 'exitFullscreen'])
+      Reflect.deleteProperty(document, name)
+    Reflect.deleteProperty(Element.prototype, 'requestFullscreen')
+  })
+
   it('leaves typing in a field and browser shortcuts alone', async () => {
     renderApp()
     await choose('warfare.lcast')

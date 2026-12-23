@@ -41,6 +41,8 @@ interface Props {
   onHover?: (hover: Hover | null) => void
   /** Without the zoom buttons. */
   bare?: boolean
+  /** Adds a button for the full screen. */
+  onFullscreen?: () => void
 }
 
 const WHEEL_STEP = 0.0015
@@ -54,7 +56,15 @@ const FOLLOW_ZOOM = 6
  * The map canvas. Camera and drawing live outside React state: React only renders the canvas
  * and the buttons, and a frame is drawn only when something changed and the tab is visible.
  */
-export function MapView({ scene, ref, onFrame, onSelect, onHover, bare = false }: Props) {
+export function MapView({
+  scene,
+  ref,
+  onFrame,
+  onSelect,
+  onHover,
+  bare = false,
+  onFullscreen,
+}: Props) {
   const { t } = useTranslation()
   const canvas = useRef<HTMLCanvasElement>(null)
   const sceneRef = useRef(scene)
@@ -277,6 +287,11 @@ export function MapView({ scene, ref, onFrame, onSelect, onHover, bare = false }
         <MapButton label={t('map.center')} onClick={recenter}>
           ◎
         </MapButton>
+        {onFullscreen && (
+          <MapButton label={t('map.fullscreen')} onClick={onFullscreen}>
+            ⛶
+          </MapButton>
+        )}
       </div>
     </div>
   )

@@ -64,7 +64,7 @@ export function AppShell({ link, open }: { link: AppLink; open?: OpenSocket }) {
       />
     )
   return (
-    <div className="grid h-full min-h-0 grid-cols-2 gap-6 overflow-auto">
+    <div className="mx-auto grid h-full min-h-0 max-w-6xl grid-cols-2 gap-6 overflow-auto">
       <Servers ask={ask} />
       <div className="flex flex-col gap-6">
         <Recordings

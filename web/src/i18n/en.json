@@ -12,7 +12,8 @@
   "map": {
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "center": "Centre the map"
+    "center": "Centre the map",
+    "fullscreen": "Full screen and back (F)"
   },
   "demo": {
     "layer": "Map layer",
@@ -91,7 +92,7 @@
     "title": "Scoreboard",
     "show": "Scoreboard",
     "hide": "Map",
-    "keys": "Tab: scoreboard, H: only the map",
+    "keys": "Tab: scoreboard, H: only the map, F: full screen",
     "allies": "Allies",
     "axis": "Axis",
     "noSquad": "No squad",

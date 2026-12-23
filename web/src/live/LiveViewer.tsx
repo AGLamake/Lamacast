@@ -58,7 +58,7 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
   const now = useNow(state.status === 'streaming')
   const [selected, setSelected] = useState<string | null>(null)
   const [visible, setVisible] = useState<Visible>(ALL_VISIBLE)
-  const { board, bare, toggleBoard } = usePanels()
+  const { root, layout, board, bare, mapOnly, toggleBoard, toggleFull } = usePanels()
   const icons = useIcons()
 
   const { before, latest } = state
@@ -87,12 +87,8 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
   )
 
   return (
-    <div
-      className={
-        bare ? 'fixed inset-0 z-20 flex flex-col bg-ink' : 'flex h-full min-h-0 flex-col gap-3'
-      }
-    >
-      <div className={bare ? 'hidden' : 'flex flex-wrap items-center gap-3 text-sm'}>
+    <div ref={root} className={layout}>
+      <div className={mapOnly ? 'hidden' : 'flex flex-wrap items-center gap-3 text-sm'}>
         <StatusLine state={state} onRetry={retry} />
         {latest && (
           <span className="text-slate-400">
@@ -126,8 +122,11 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
           onSelect={setSelected}
           onVisible={setVisible}
           bare={bare}
+          onFullscreen={toggleFull}
         />
-        <aside className={bare ? 'hidden' : 'grid w-80 shrink-0 grid-rows-2 gap-3 overflow-hidden'}>
+        <aside
+          className={mapOnly ? 'hidden' : 'grid w-80 shrink-0 grid-rows-2 gap-3 overflow-hidden'}
+        >
           <KillFeed lines={lastBefore(kills, time, FEED_LINES)} />
           <ChatPanel lines={lastBefore(chat, time, FEED_LINES)} />
         </aside>

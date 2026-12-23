@@ -50,12 +50,12 @@ export function App() {
   }, [openUrl, fail])
 
   return (
-    <main className="mx-auto flex h-screen max-w-6xl flex-col gap-4 p-6">
-      <header className="flex items-center justify-between">
+    <main className="flex h-screen flex-col gap-3 px-6 py-4">
+      <header className="flex items-baseline gap-4">
         <h1 className="text-2xl font-semibold text-accent">{t('app.title')}</h1>
+        <p className="mr-auto text-slate-400">{t('app.tagline')}</p>
         <LanguageSwitch />
       </header>
-      <p className="text-slate-400">{t('app.tagline')}</p>
       <div className="min-h-0 flex-1">
         {demo ? (
           <DemoMap />
@@ -66,11 +66,13 @@ export function App() {
         ) : loaded.status === 'ready' ? (
           <Viewer reader={loaded.reader} name={loaded.name} onClose={close} />
         ) : (
-          <OpenRecording
-            busy={loaded.status === 'loading'}
-            error={loaded.status === 'error' ? loaded.reason : null}
-            onFile={openFile}
-          />
+          <div className="mx-auto h-full max-w-6xl">
+            <OpenRecording
+              busy={loaded.status === 'loading'}
+              error={loaded.status === 'error' ? loaded.reason : null}
+              onFile={openFile}
+            />
+          </div>
         )}
       </div>
     </main>

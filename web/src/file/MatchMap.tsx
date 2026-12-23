@@ -16,10 +16,11 @@ interface Props {
   onVisible: (visible: Visible) => void
   /** Only the map, with nothing over it but the tooltip. */
   bare?: boolean
+  onFullscreen?: () => void
 }
 
 /** The map of a match with everything that lies over it: layers, score, search and players. */
-export function MatchMap({ scene, frame, onSelect, onVisible, bare = false }: Props) {
+export function MatchMap({ scene, frame, onSelect, onVisible, bare = false, onFullscreen }: Props) {
   const map = useRef<MapHandle>(null)
   const [hover, setHover] = useState<Hover | null>(null)
   const players = frame?.players ?? []
@@ -28,7 +29,14 @@ export function MatchMap({ scene, frame, onSelect, onVisible, bare = false }: Pr
 
   return (
     <div className="relative min-w-0 flex-1 overflow-hidden">
-      <MapView ref={map} scene={scene} onSelect={onSelect} onHover={setHover} bare={bare} />
+      <MapView
+        ref={map}
+        scene={scene}
+        onSelect={onSelect}
+        onHover={setHover}
+        bare={bare}
+        onFullscreen={onFullscreen}
+      />
       {!bare && (
         <>
           <LayerToggles visible={scene.visible} onChange={onVisible} />
