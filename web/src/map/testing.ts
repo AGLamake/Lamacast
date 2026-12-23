@@ -10,6 +10,7 @@ export class RecordingCtx implements Ctx {
   textAlign: CanvasTextAlign = 'start'
   textBaseline: CanvasTextBaseline = 'alphabetic'
   globalAlpha = 1
+  imageSmoothingQuality: ImageSmoothingQuality = 'low'
   arcs: { x: number; y: number; r: number }[] = []
   texts: string[] = []
   images: { x: number; y: number; w: number; h: number }[] = []

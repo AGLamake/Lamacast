@@ -1,20 +1,30 @@
 import { findRole } from '../catalog'
 
-const files = import.meta.glob('../../assets/icons/{roles,spawns}/*.svg', {
+const drawings = import.meta.glob('../../assets/icons/roles/*.svg', {
   query: '?raw',
   import: 'default',
   eager: true,
 }) as Record<string, string>
 
-const spawnFiles = import.meta.glob('../../assets/icons/spawns/*.png', {
+const pictures = import.meta.glob('../../assets/icons/{roles,spawns}/*.png', {
   query: '?url',
   import: 'default',
   eager: true,
 }) as Record<string, string>
 
-const svg = new Map(
-  Object.entries(files).map(([path, text]) => [path.split('/').pop()!.replace('.svg', ''), text]),
-)
+const nameOf = (path: string) =>
+  path
+    .split('/')
+    .pop()!
+    .replace(/\.\w+$/, '')
+const whiteSvg = (text: string) =>
+  `data:image/svg+xml,${encodeURIComponent(text.replaceAll('currentColor', '#ffffff'))}`
+
+/** Where each icon is loaded from: the game's own pictures, and drawings for what it has none of. */
+const sources = new Map([
+  ...Object.entries(drawings).map(([path, text]) => [nameOf(path), whiteSvg(text)] as const),
+  ...Object.entries(pictures).map(([path, url]) => [nameOf(path), url] as const),
+])
 
 /** Roles whose icon is not named after them: the older names of the same two roles. */
 const RENAMED: Record<string, string> = {
@@ -27,7 +37,7 @@ export function roleIcon(role: string): string | null {
   const found = findRole(role)
   if (!found) return null
   const name = found.name.toLowerCase()
-  return RENAMED[name] ?? (svg.has(name) ? name : null)
+  return RENAMED[name] ?? (sources.has(name) ? name : null)
 }
 
 export interface Icons {
@@ -51,26 +61,17 @@ function tint(image: HTMLImageElement, color: string): CanvasImageSource {
   return canvas
 }
 
-/** Load every icon once, white so that it reads on top of a side-coloured disc. */
+/** Load every icon once, white; `tinted` paints it. */
 export function loadIcons(onLoad: () => void): Icons {
   const images = new Map<string, HTMLImageElement>()
   const painted = new Map<string, CanvasImageSource>()
-  const load = (name: string, src: string) => {
+  for (const [name, src] of sources) {
     const image = new Image()
     image.onload = () => {
       images.set(name, image)
       onLoad()
     }
     image.src = src
-  }
-  for (const [name, text] of svg) {
-    load(
-      name,
-      `data:image/svg+xml,${encodeURIComponent(text.replaceAll('currentColor', '#ffffff'))}`,
-    )
-  }
-  for (const [path, url] of Object.entries(spawnFiles)) {
-    load(path.split('/').pop()!.replace('.png', ''), url)
   }
   return {
     get: (icon) => images.get(icon) ?? null,
@@ -87,7 +88,4 @@ export function loadIcons(onLoad: () => void): Icons {
   }
 }
 
-export const iconNames = (): string[] => [
-  ...svg.keys(),
-  ...Object.keys(spawnFiles).map((p) => p.split('/').pop()!.replace('.png', '')),
-]
+export const iconNames = (): string[] => [...sources.keys()]

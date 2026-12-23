@@ -13,6 +13,7 @@ export interface Ctx {
   textAlign: CanvasTextAlign
   textBaseline: CanvasTextBaseline
   globalAlpha: number
+  imageSmoothingQuality: ImageSmoothingQuality
   save(): void
   restore(): void
   clearRect(x: number, y: number, w: number, h: number): void
@@ -194,7 +195,9 @@ function drawPoints(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene):
 
 /** Past this zoom the discs grow a role icon; before it a plain dot is easier to read. */
 const ICON_ZOOM = 2.5
-const ICON_RADIUS = 9
+const ICON_RADIUS = 10.5
+const ICON_RING = 1.5
+const ICON_SIZE = 13
 /** Closer still there is room for the names. */
 const NAME_ZOOM = 4
 
@@ -224,6 +227,7 @@ function drawMarkers(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene)
   drawSelected(ctx, viewport, camera, scene)
 }
 
+/** The icon in the colour of the side on a dark ground; the disc below it is left as a ring. */
 function drawRoleIcons(
   ctx: Ctx,
   viewport: Viewport,
@@ -232,14 +236,21 @@ function drawRoleIcons(
   icons: Icons,
   visible: (marker: Marker) => boolean,
 ): void {
-  const size = ICON_RADIUS * 1.5
+  ctx.save()
+  ctx.fillStyle = OUTLINE
+  // The icons are shrunk several times over; without this their thin lines break up.
+  ctx.imageSmoothingQuality = 'high'
   for (const marker of scene.markers) {
     const name = roleIcon(marker.role)
-    const image = name && visible(marker) ? icons.get(name) : null
+    const image = name && visible(marker) ? icons.tinted(name, SIDE_COLOR[marker.side]) : null
     if (!image) continue
     const [x, y] = toScreen(camera, viewport, marker.x, marker.y)
-    ctx.drawImage(image, x - size / 2, y - size / 2, size, size)
+    ctx.beginPath()
+    ctx.arc(x, y, ICON_RADIUS - ICON_RING, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.drawImage(image, x - ICON_SIZE / 2, y - ICON_SIZE / 2, ICON_SIZE, ICON_SIZE)
   }
+  ctx.restore()
 }
 
 function drawNames(

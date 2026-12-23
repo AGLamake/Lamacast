@@ -101,7 +101,8 @@ describe('drawMap', () => {
   })
 
   describe('players', () => {
-    const icons = { get: () => ({}) as CanvasImageSource, tinted: () => null }
+    const image = {} as CanvasImageSource
+    const icons = { get: () => image, tinted: () => image }
     const markers = [marker({ id: '1', name: 'Anna', role: 'Medic', unit: 'BAKER' })]
     const near = zoomAt(centeredCamera(viewport), viewport, 500, 500, 10)
     const far = centeredCamera(viewport)
@@ -113,6 +114,18 @@ describe('drawMap', () => {
       const wide = new RecordingCtx()
       drawMap(wide, viewport, far, scene({ markers, icons }))
       expect(wide.images).toHaveLength(0)
+    })
+
+    it('paints the role icon in the colour of the side', () => {
+      const painted: string[] = []
+      const tinted = (icon: string, color: string) => {
+        painted.push(`${icon} ${color}`)
+        return image
+      }
+      const both = [...markers, marker({ id: '2', role: 'Sniper', side: 'axis' })]
+      const scenery = scene({ markers: both, icons: { get: () => image, tinted } })
+      drawMap(new RecordingCtx(), viewport, near, scenery)
+      expect(painted).toEqual(['medic #4da3ff', 'sniper #ff6a5c'])
     })
 
     it('draws a dot while the icons are still loading, and for an unknown role', () => {
@@ -132,14 +145,14 @@ describe('drawMap', () => {
 
     it('rings the selected player and writes who they are', () => {
       const ctx = new RecordingCtx()
-      drawMap(ctx, viewport, near, scene({ markers, icons, selected: '1' }))
+      drawMap(ctx, viewport, near, scene({ markers, selected: '1' }))
       expect(ctx.arcs).toHaveLength(2)
       expect(ctx.texts.slice(-2)).toEqual(['Anna', 'Medic · BAKER'])
     })
 
     it('shows nothing extra when the selected player is not in the frame', () => {
       const ctx = new RecordingCtx()
-      drawMap(ctx, viewport, near, scene({ markers, icons, selected: 'gone' }))
+      drawMap(ctx, viewport, near, scene({ markers, selected: 'gone' }))
       expect(ctx.arcs).toHaveLength(1)
       expect(ctx.texts).not.toContain('Medic · BAKER')
     })
