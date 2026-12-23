@@ -53,7 +53,8 @@ function StatusLine({ state, onRetry }: { state: StreamState; onRetry: () => voi
 
 /** A match streamed by Lamacast, live or replayed, shown the way a recording is. */
 export function LiveViewer({ url, onClose, open, actions }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const { language } = i18n
   const { state, retry } = useStream(url, open)
   const now = useNow(state.status === 'streaming')
   const [selected, setSelected] = useState<string | null>(null)
@@ -78,12 +79,24 @@ export function LiveViewer({ url, onClose, open, actions }: Props) {
         image,
         icons,
         selected,
+        language,
         spawns: state.spawns,
         // Time stands still once the stream is over, and nothing would fade any more.
         deaths: streaming ? fadingAt(state.deaths, time) : [],
         visible,
       }),
-    [frames, time, streaming, image, icons, selected, state.spawns, state.deaths, visible],
+    [
+      frames,
+      time,
+      streaming,
+      image,
+      icons,
+      selected,
+      language,
+      state.spawns,
+      state.deaths,
+      visible,
+    ],
   )
 
   return (

@@ -32,7 +32,8 @@ interface Props {
 
 /** An opened recording: the map at the chosen moment and a slider to move through the match. */
 export function Viewer({ reader, name, onClose }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const { language } = i18n
   const [duration, setDuration] = useState(0)
   const [time, setTime] = useState(0)
   const [frames, setFrames] = useState<{ before: Frame; after: Frame } | null>(null)
@@ -113,11 +114,12 @@ export function Viewer({ reader, name, onClose }: Props) {
         image,
         icons,
         selected,
+        language,
         spawns: timeline?.at(time) ?? [],
         deaths: fadingAt(deaths, time, since, speed),
         visible,
       }),
-    [frames, time, image, icons, selected, timeline, deaths, since, speed, visible],
+    [frames, time, image, icons, selected, language, timeline, deaths, since, speed, visible],
   )
 
   return (

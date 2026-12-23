@@ -69,6 +69,8 @@ export interface Scene {
   icons: Icons | null
   /** The marker that was clicked: it gets a ring and a label. */
   selected: string | null
+  /** The language of the role in that label. */
+  language: string
 }
 
 export const EMPTY_SCENE: Scene = {
@@ -83,4 +85,5 @@ export const EMPTY_SCENE: Scene = {
   visible: ALL_VISIBLE,
   icons: null,
   selected: null,
+  language: 'en',
 }

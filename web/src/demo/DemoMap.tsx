@@ -24,7 +24,8 @@ function walkers(count: number): Marker[] {
 
 /** The map with a layer picker and a hundred wandering players: a stand for looking at it. */
 export function DemoMap() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const { language } = i18n
   const [mode, setMode] = useState<Mode>('warfare')
   const layers = useMemo(() => layersOf(mode), [mode])
   const [layerId, setLayerId] = useState(layers[0].id)
@@ -51,8 +52,9 @@ export function DemoMap() {
       territory: null,
       visible: ALL_VISIBLE,
       selected,
+      language,
     }),
-    [layer, map, image, icons, selected],
+    [layer, map, image, icons, selected, language],
   )
 
   useEffect(() => {

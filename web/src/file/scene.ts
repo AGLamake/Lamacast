@@ -37,6 +37,7 @@ export function sceneOf(
     image: CanvasImageSource | null
     icons: Icons | null
     selected: string | null
+    language: string
     spawns: readonly Spawn[]
     vehicles: readonly Vehicle[]
     deaths: readonly FadingDeath[]

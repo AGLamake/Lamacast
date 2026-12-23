@@ -1,4 +1,5 @@
 import { objectivesOf } from '../catalog'
+import { roleName } from '../catalog/names'
 import { type Camera, type Viewport, WORLD_LIMIT, toScreen, zoomLevel } from './camera'
 import type { VehicleKind } from '../analysis/vehicles'
 import { type Icons, roleIcon } from './icons'
@@ -381,7 +382,8 @@ function drawSelected(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene
   ctx.textBaseline = 'middle'
   label(ctx, marker.name, x + ICON_RADIUS + 10, y - 8)
   ctx.font = '12px sans-serif'
-  label(ctx, [marker.role, marker.unit].filter(Boolean).join(' · '), x + ICON_RADIUS + 10, y + 8)
+  const role = roleName(marker.role, scene.language)
+  label(ctx, [role, marker.unit].filter(Boolean).join(' · '), x + ICON_RADIUS + 10, y + 8)
   ctx.restore()
 }
 

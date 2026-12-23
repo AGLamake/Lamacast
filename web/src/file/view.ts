@@ -10,6 +10,7 @@ export interface Look {
   image: CanvasImageSource | null
   icons: Icons | null
   selected: string | null
+  language: string
   spawns: readonly Spawn[]
   deaths: readonly FadingDeath[]
   visible: Visible

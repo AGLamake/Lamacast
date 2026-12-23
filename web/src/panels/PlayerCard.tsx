@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { kd } from '../analysis/stats'
-import { findRole } from '../catalog'
+import { loadoutName, roleName } from '../catalog/names'
 import type { PlayerRow } from '../recording'
 import { sideColour } from './sideColour'
 
@@ -21,18 +21,18 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 
 /** Who a player is and how they are doing. */
 function PlayerFacts({ player }: { player: PlayerRow }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   return (
     <>
       <h2 className={`break-words pr-5 font-semibold ${sideColour(player.side)}`}>
         {fullName(player)}
       </h2>
       <p>
-        {findRole(player.role)?.name ?? player.role} · {player.unit || t('board.noSquad')}
+        {roleName(player.role, i18n.language)} · {player.unit || t('board.noSquad')}
       </p>
       <p className="text-slate-400">
         {t('player.level', { level: player.level })}
-        {player.loadout && ` · ${player.loadout}`}
+        {player.loadout && ` · ${loadoutName(player.loadout, i18n.language)}`}
       </p>
       <dl className="mt-2 grid grid-cols-3 gap-x-3 gap-y-1 border-t border-line pt-2">
         <Stat label={t('player.kills')} value={player.kills} />
@@ -89,6 +89,7 @@ export function PlayerCard({ player, onFollow, onClose }: CardProps) {
 
 /** What the pointer is over: one player in full, or the crew of a vehicle line by line. */
 export function PlayerTooltip({ players }: { players: readonly PlayerRow[] }) {
+  const { i18n } = useTranslation()
   if (players.length === 1) return <PlayerFacts player={players[0]} />
   return (
     <ul className="flex flex-col gap-1">
@@ -96,7 +97,7 @@ export function PlayerTooltip({ players }: { players: readonly PlayerRow[] }) {
         <li key={player.id} className="flex justify-between gap-4 whitespace-nowrap">
           <span className={sideColour(player.side)}>{fullName(player)}</span>
           <span className="text-slate-400">
-            {findRole(player.role)?.name ?? player.role} · {player.kills}/{player.deaths}
+            {roleName(player.role, i18n.language)} · {player.kills}/{player.deaths}
           </span>
         </li>
       ))}

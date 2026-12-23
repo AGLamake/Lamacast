@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { kd, sidePlayers, statsOf, type Side, type Stats } from '../analysis/stats'
+import { roleName } from '../catalog/names'
 import type { PlayerRow } from '../recording'
 
 type Key =
@@ -55,7 +56,7 @@ function SideTable(props: {
   sort: Sort
   onSort: (key: Key) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { side, sort, onSort } = props
   const members = useMemo(() => sidePlayers(props.players, side), [props.players, side])
   const squads = useMemo(() => {
@@ -123,7 +124,10 @@ function SideTable(props: {
             </tr>
             {squad.rows.map(({ p, n }) => (
               <tr key={p.id} className="text-slate-300">
-                <td className="max-w-40 truncate py-0.5 pl-3 pr-2" title={`${p.name} · ${p.role}`}>
+                <td
+                  className="max-w-40 truncate py-0.5 pl-3 pr-2"
+                  title={`${p.name} · ${roleName(p.role, i18n.language)}`}
+                >
                   {p.name}
                 </td>
                 {COLUMNS.map((key) => (

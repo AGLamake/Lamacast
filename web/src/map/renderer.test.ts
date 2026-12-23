@@ -150,6 +150,12 @@ describe('drawMap', () => {
       expect(ctx.texts.slice(-2)).toEqual(['Anna', 'Medic · BAKER'])
     })
 
+    it('writes the role of the selected player in the language of the interface', () => {
+      const ctx = new RecordingCtx()
+      drawMap(ctx, viewport, near, scene({ markers, selected: '1', language: 'ru' }))
+      expect(ctx.texts).toContain('Медик · BAKER')
+    })
+
     it('shows nothing extra when the selected player is not in the frame', () => {
       const ctx = new RecordingCtx()
       drawMap(ctx, viewport, near, scene({ markers, selected: 'gone' }))

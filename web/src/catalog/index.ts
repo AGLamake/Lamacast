@@ -37,8 +37,13 @@ export interface Layer {
 export interface Role {
   id: number
   name: string
+  pretty_name: string
   kind: string
   aliases: string[]
+}
+
+export interface Loadout {
+  name: string
 }
 
 export interface Weapon {
@@ -51,12 +56,14 @@ const data = raw as unknown as {
   maps: MapInfo[]
   layers: Layer[]
   roles: Role[]
+  loadouts: Loadout[]
   weapons: Weapon[]
 }
 
 export const maps: readonly MapInfo[] = data.maps
 export const layers: readonly Layer[] = data.layers
 export const roles: readonly Role[] = data.roles
+export const loadouts: readonly Loadout[] = data.loadouts
 
 const mapsById = new Map(maps.map((map) => [map.id.toLowerCase(), map]))
 const rolesByName = new Map(
@@ -64,6 +71,7 @@ const rolesByName = new Map(
     [role.name, ...role.aliases].map((name) => [squash(name), role] as const),
   ),
 )
+const loadoutsByName = new Map(loadouts.map((loadout) => [loadout.name.toLowerCase(), loadout]))
 const weaponsById = new Map(data.weapons.map((weapon) => [weapon.id.toLowerCase(), weapon]))
 const layersById = new Map(layers.map((layer) => [layer.id.toLowerCase(), layer]))
 
@@ -74,6 +82,10 @@ function squash(name: string): string {
 /** A role by the name a recording uses; spaces, case and old spellings do not matter. */
 export function findRole(name: string): Role | undefined {
   return rolesByName.get(squash(name))
+}
+
+export function findLoadout(name: string): Loadout | undefined {
+  return loadoutsByName.get(name.toLowerCase())
 }
 
 /** The weapon of a kill-feed line; one the catalog lacks comes back under the name it was logged with. */
