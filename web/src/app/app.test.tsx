@@ -186,6 +186,16 @@ describe('the desktop app', () => {
     )
   })
 
+  it('asks the core to open the folder of the recordings', async () => {
+    await openHome()
+    await userEvent.click(screen.getByRole('button', { name: 'Open folder' }))
+    const request = control().sent.at(-1)
+    expect(Object.keys(request ?? {}).sort()).toEqual(['id', 'op'])
+    expect(request?.op).toBe('open_recordings')
+    control().fail('open_recordings', 'no file manager')
+    expect(await screen.findByRole('alert')).toHaveTextContent('no file manager')
+  })
+
   it('asks before deleting a server', async () => {
     const confirm = vi.fn(() => false)
     vi.stubGlobal('confirm', confirm)

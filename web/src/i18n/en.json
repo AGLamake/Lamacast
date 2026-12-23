@@ -179,6 +179,7 @@
     "none": "No recordings yet.",
     "open": "Open",
     "openNamed": "Open {{name}}",
+    "openFolder": "Open folder",
     "mb": "MB"
   },
   "record": {

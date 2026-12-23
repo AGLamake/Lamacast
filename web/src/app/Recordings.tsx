@@ -15,6 +15,7 @@ interface Props {
 export function Recordings({ ask, version, onOpen }: Props) {
   const { t, i18n } = useTranslation()
   const [recordings, setRecordings] = useState<RecordingInfo[]>([])
+  const [error, setError] = useState('')
 
   useEffect(() => {
     ask<RecordingInfo[]>('recordings').then(setRecordings, () => setRecordings([]))
@@ -22,7 +23,24 @@ export function Recordings({ ask, version, onOpen }: Props) {
 
   return (
     <section aria-label={t('recordings.title')} className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t('recordings.title')}</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold">{t('recordings.title')}</h2>
+        <button
+          type="button"
+          onClick={() => {
+            setError('')
+            ask('open_recordings').catch((reason: Error) => setError(reason.message))
+          }}
+          className="rounded border border-line px-3 py-1 text-sm hover:border-accent"
+        >
+          {t('recordings.openFolder')}
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-red-400">
+          {error}
+        </p>
+      )}
       {recordings.length === 0 && <p className="text-slate-400">{t('recordings.none')}</p>}
       <ul className="flex flex-col gap-2">
         {recordings.map((recording) => (

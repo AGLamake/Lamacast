@@ -10,7 +10,10 @@ import contextlib
 import dataclasses
 import json
 import logging
+import os
+import sys
 import time
+import webbrowser
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime
@@ -301,6 +304,12 @@ class Control:
             for f in files
         ]
 
+    async def open_recordings(self) -> None:
+        try:
+            await asyncio.to_thread(open_folder, self._recordings)
+        except OSError as error:
+            raise ControlError(str(error)) from None
+
     # status
 
     def status(self) -> dict[str, Any]:
@@ -380,7 +389,18 @@ class Control:
             return await self.stop_recording()
         if op == "recordings":
             return self.recordings()
+        if op == "open_recordings":
+            return await self.open_recordings()
         raise ControlError(f"unknown request {op!r}")
+
+
+def open_folder(folder: Path) -> None:
+    """Show the folder in the file manager."""
+    folder.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        os.startfile(folder)
+    else:
+        webbrowser.open(folder.as_uri())
 
 
 def public(connection: Connection) -> dict[str, Any]:

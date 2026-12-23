@@ -284,6 +284,33 @@ def test_bad_requests_get_an_error(core: Core) -> None:
     assert all("error" in reply for reply in replies)
 
 
+def test_the_core_decides_which_folder_to_open(
+    core: Core, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened: list[Path] = []
+    monkeypatch.setattr("lamacast.app.control.open_folder", opened.append)
+
+    async def script(window: Window) -> dict[str, Any]:
+        return await window.ask("open_recordings", path="C:/Windows")
+
+    assert "error" not in drive(core, script)
+    assert opened == [tmp_path / "recordings"]
+
+
+def test_a_folder_that_does_not_open_is_explained(
+    core: Core, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(folder: Path) -> None:
+        raise OSError("no file manager")
+
+    monkeypatch.setattr("lamacast.app.control.open_folder", refuse)
+
+    async def script(window: Window) -> dict[str, Any]:
+        return await window.ask("open_recordings")
+
+    assert drive(core, script)["error"] == "no file manager"
+
+
 def test_a_blank_secret_keeps_the_saved_one() -> None:
     old = Connection("Main", Kind.RCON, "10.0.0.5:7779", "pw")
     edited = parse_connection(
