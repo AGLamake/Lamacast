@@ -1,5 +1,7 @@
 # Lamacast
 
+<img src="docs/images/logo.svg" width="128" alt="">
+
 [Русский](README.ru.md)
 
 Live map and match replays for Hell Let Loose. Lamacast records a match into one small file and

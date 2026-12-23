@@ -26,6 +26,7 @@ exe = EXE(
     a.scripts,
     exclude_binaries=True,
     name="Lamacast",
+    icon=str(root / "packaging" / "lamacast.ico"),
     console=False,
     upx=False,
 )

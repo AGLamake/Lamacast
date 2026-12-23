@@ -1,5 +1,7 @@
 # Lamacast
 
+<img src="docs/images/logo.svg" width="128" alt="">
+
 [English](README.md)
 
 Живая карта и реплеи матчей Hell Let Loose. Lamacast записывает матч в один небольшой файл и

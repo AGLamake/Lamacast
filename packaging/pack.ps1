@@ -10,5 +10,5 @@ $ErrorActionPreference = "Stop"
 # The install folder is %LocalAppData%\LamacastApp: Velopack removes it whole on uninstall, so it
 # must not be %LocalAppData%\Lamacast, where the app keeps recordings and connections.
 vpk pack --packId LamacastApp --packVersion $Version --packDir $Folder --mainExe Lamacast.exe `
-  --packTitle Lamacast --packAuthors Lamacast --framework webview2 --outputDir $Output --skip-updates
+  --packTitle Lamacast --packAuthors Lamacast --icon packaging\lamacast.ico --framework webview2 --outputDir $Output --skip-updates
 if ($LASTEXITCODE -ne 0) { throw "vpk pack failed" }
