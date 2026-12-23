@@ -53,6 +53,23 @@ A token goes into the fragment, `#token=...`: it never reaches a server log, and
 it from the address bar once read. The map runs one update behind the latest, so players glide
 between updates.
 
+## Kill feed overlay
+
+`?overlay=kills` together with `?live` or `?stream=` shows only the kill feed on a transparent page, for a
+browser source in OBS: `?overlay=kills&stream=ws://127.0.0.1:7790/stream&lines=5&align=left`. It connects
+again by itself, and it keeps `#token=` in the address, because OBS reloads the page from there.
+
+| Parameter | Usual | Meaning |
+|---|---|---|
+| `lines` | 6 | most kills shown, 1 to 30 |
+| `seconds` | 10 | how long a kill stays; 0 keeps it until newer ones push it out |
+| `size` | 20 | text size in pixels, 8 to 100 |
+| `align` | `right` | `left` or `right` |
+| `weapon` | `icon` | `icon`, `name` or `both` |
+| `plate` | 60 | darkness of the plate under a line, 0 to 100 |
+| `allies`, `axis` | `4da3ff`, `ff6a5c` | colours of the sides, without `#` |
+| `lang` | the browser's | `en` or `ru`, for the names of weapons |
+
 ## In the desktop app
 
 The app window opens the page with `?app#token=...`. The page then shows the saved servers and
