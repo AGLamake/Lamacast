@@ -3,7 +3,6 @@ import type { Spawn } from '../analysis/spawns'
 import type { Territory } from '../analysis/territory'
 import type { Vehicle } from '../analysis/vehicles'
 import type { Layer } from '../catalog'
-import type { Orientation } from './camera'
 import type { Icons } from './icons'
 
 export type Side = 'allies' | 'axis' | 'none'
@@ -62,7 +61,7 @@ export const ALL_VISIBLE: Visible = {
 /** What the map shows. The renderer only reads it. */
 export interface Scene {
   layer: Layer | null
-  orientation: Orientation
+  orientation: 'horizontal' | 'vertical'
   /** The tactical map picture, if it is loaded. */
   image: CanvasImageSource | null
   /** Who holds each row of the map; null when there is no session to tell. */

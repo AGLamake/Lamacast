@@ -14,17 +14,11 @@ import {
 const viewport = { width: 1000, height: 800 }
 
 describe('camera', () => {
-  it('fits the playable band and looks at the middle', () => {
-    const camera = centeredCamera(viewport, 'horizontal')
-    expect(camera).toEqual({ x: 0, y: 0, scale: 1000 / 200_000 })
+  it('fits the whole map in the smaller side and looks at the middle', () => {
+    const camera = centeredCamera(viewport)
+    expect(camera).toEqual({ x: 0, y: 0, scale: 800 / 200_000 })
     expect(toScreen(camera, viewport, 0, 0)).toEqual([500, 400])
-    expect(toScreen(camera, viewport, -WORLD_LIMIT, -60_000)).toEqual([0, 100])
-    expect(centeredCamera(viewport, 'vertical').scale).toBe(800 / 200_000)
-  })
-
-  it('makes a horizontal map larger on a wide screen', () => {
-    const wide = { width: 1500, height: 800 }
-    expect(centeredCamera(wide, 'horizontal').scale).toBeCloseTo(800 / 120_000)
+    expect(toScreen(camera, viewport, -WORLD_LIMIT, -WORLD_LIMIT)).toEqual([100, 0])
   })
 
   it('converts to the screen and back', () => {

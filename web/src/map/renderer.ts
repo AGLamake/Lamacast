@@ -1,5 +1,5 @@
 import { pointName, roleName } from '../catalog/names'
-import { type Camera, type Viewport, WORLD_LIMIT, playable, toScreen, zoomLevel } from './camera'
+import { type Camera, type Viewport, WORLD_LIMIT, toScreen, zoomLevel } from './camera'
 import { picksPoints } from '../analysis/active'
 import type { VehicleKind } from '../analysis/vehicles'
 import { type Icons, roleIcon } from './icons'
@@ -20,8 +20,6 @@ export interface Ctx {
   clearRect(x: number, y: number, w: number, h: number): void
   fillRect(x: number, y: number, w: number, h: number): void
   beginPath(): void
-  rect(x: number, y: number, w: number, h: number): void
-  clip(): void
   moveTo(x: number, y: number): void
   lineTo(x: number, y: number): void
   arc(x: number, y: number, r: number, from: number, to: number): void
@@ -35,7 +33,7 @@ export interface Ctx {
 const CELLS = 10
 const SUB_CELLS = 3
 const NO_SIDE_COLOR = '#aaaaaa'
-const LABEL_ZOOM = 1.8
+const LABEL_ZOOM = 1.6
 const MARKER_RADIUS = 5
 
 function colorOf(scene: Scene, side: Side): string {
@@ -57,14 +55,7 @@ export function drawMap(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Sce
   } else drawSelected(ctx, viewport, camera, scene)
 }
 
-/** The picture, cut to the playable band: nobody can go beyond it. */
 function drawImageLayer(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Scene): void {
-  const half = playable(scene.orientation)
-  const [x, y] = toScreen(camera, viewport, -half.x, -half.y)
-  ctx.save()
-  ctx.beginPath()
-  ctx.rect(x, y, 2 * half.x * camera.scale, 2 * half.y * camera.scale)
-  ctx.clip()
   const [left, top] = toScreen(camera, viewport, -WORLD_LIMIT, -WORLD_LIMIT)
   const size = 2 * WORLD_LIMIT * camera.scale
   if (scene.image) {
@@ -73,7 +64,6 @@ function drawImageLayer(ctx: Ctx, viewport: Viewport, camera: Camera, scene: Sce
     ctx.fillStyle = '#1b212a'
     ctx.fillRect(left, top, size, size)
   }
-  ctx.restore()
 }
 
 /** Rows held by a side are tinted with its colour; rows in contest stay clear. */
