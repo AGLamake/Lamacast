@@ -125,6 +125,25 @@
   "overlay": {
     "fullStream": "The minimap does not show a stream with everything on it. Start the stream with --team-of or --public."
   },
+  "video": {
+    "export": "Export video",
+    "hint": "A part of the match as a video, with the map as you see it now",
+    "title": "Video export",
+    "from": "From",
+    "to": "To",
+    "take": "Take the time of the slider",
+    "speed": "Video speed",
+    "size": "Size",
+    "length": "Length: {{length}}",
+    "start": "Make the video",
+    "cancel": "Cancel",
+    "progress": "Making the video",
+    "saved": "Saved: {{name}}",
+    "range": "Choose a start and an end within the match, as h:mm:ss, with the end later.",
+    "tooLong": "A video can last {{minutes}} minutes at most: choose a shorter part or a higher speed.",
+    "unsupported": "This browser cannot make videos. Use a recent Chrome, Edge or Firefox.",
+    "failed": "The video could not be made. Try a smaller size or a shorter part."
+  },
   "live": {
     "live": "LIVE",
     "replay": "REPLAY",

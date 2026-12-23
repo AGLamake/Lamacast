@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type RefObject, useRef, useState } from 'react'
 import { type Hover, type MapHandle, MapView } from '../map/MapView'
 import type { Display } from '../map/display'
 import type { Scene } from '../map/scene'
@@ -19,6 +19,8 @@ interface Props {
   /** Only the map, with nothing over it but the tooltip. */
   bare?: boolean
   onFullscreen?: () => void
+  /** Filled in with the map, for whoever needs its camera. */
+  handle?: RefObject<MapHandle | null>
 }
 
 /** The map of a match with everything that lies over it: layers, score, search and players. */
@@ -30,8 +32,10 @@ export function MatchMap({
   onDisplay,
   bare = false,
   onFullscreen,
+  handle,
 }: Props) {
-  const map = useRef<MapHandle>(null)
+  const own = useRef<MapHandle>(null)
+  const map = handle ?? own
   const [hover, setHover] = useState<Hover | null>(null)
   const players = frame?.players ?? []
   const selected = players.find((player) => player.id === scene.selected)

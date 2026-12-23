@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { findLayer, findMap } from '../catalog'
 import { factionName } from '../catalog/names'
 import type { SessionRow } from '../recording'
 import { clock } from './clock'
 import { factionIcon } from './factionIcons'
+import { scoreOf } from './score'
 
 /** The emblem of a faction, as the game draws it. */
 function Emblem({ faction }: { faction: string | undefined }) {
@@ -14,15 +14,7 @@ function Emblem({ faction }: { faction: string | undefined }) {
 /** The score of the match, or morale in Conquest, with the factions and the time left. */
 export function MatchBar({ session }: { session: SessionRow }) {
   const { t, i18n } = useTranslation()
-  const layer = findLayer(session.map)
-  const map = findMap(layer?.map ?? '')
-  const mode = layer?.mode ?? session.mode
-  const morale = mode === 'conquest' ? session.morale : null
-  const [allies, axis] = morale ? morale.slice(1) : [session.allied_score, session.axis_score]
-
-  // Live servers do not name the factions, the map does.
-  const alliedFaction = session.allied_faction || map?.allies
-  const axisFaction = session.axis_faction || map?.axis
+  const { allies, axis, alliedFaction, axisFaction, morale } = scoreOf(session)
 
   return (
     <section

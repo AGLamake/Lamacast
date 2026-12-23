@@ -70,6 +70,8 @@ def show(url: str, core: Core, storage: Path) -> None:
         return bool(window.create_confirmation_dialog(text("close"), text("close_question")))
 
     window.events.closing += on_closing
+    # Without this the window drops the logs and videos saved from the page.
+    webview.settings["ALLOW_DOWNLOADS"] = True
     # Not private, so the UI keeps its settings (the language) from one start to the next.
     webview.start(private_mode=False, storage_path=str(storage))
     log.info("window closed")

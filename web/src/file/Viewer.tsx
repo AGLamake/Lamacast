@@ -7,6 +7,7 @@ import { buildSpawnTimeline, type SpawnTimeline } from '../analysis/spawns'
 import { useDisplay } from '../map/display'
 import { useMapImage } from '../map/useMapImage'
 import type { RecordedEvent, RecordingReader } from '../recording'
+import type { MapHandle } from '../map/MapView'
 import { useIcons } from '../map/useIcons'
 import { ChatPanel } from '../panels/ChatPanel'
 import { KillFeed } from '../panels/KillFeed'
@@ -18,6 +19,8 @@ import { usePanels } from '../panels/usePanels'
 import { scoreMarks, type ScoreMark } from '../replay/marks'
 import { Timeline } from '../replay/Timeline'
 import { usePlayback } from '../replay/usePlayback'
+import { VideoExport } from '../video/VideoExport'
+import type { Shot } from '../video/film'
 import { type Death, fadingAt, findDeaths } from './deaths'
 import { MatchMap } from './MatchMap'
 import { type Surrounding, covers, surrounding } from './surrounding'
@@ -46,10 +49,12 @@ export function Viewer({ reader, name, onClose }: Props) {
   const { root, layout, board, bare, mapOnly, toggleBoard, toggleFull } = usePanels()
   const [exporting, setExporting] = useState(false)
   const [scores, setScores] = useState<ScoreMark[]>([])
-  const [deaths, setDeaths] = useState<Death[]>([])
+  const [deaths, setDeaths] = useState<Death[] | null>(null)
+  const [filming, setFilming] = useState<'closed' | 'open' | 'working'>('closed')
+  const map = useRef<MapHandle>(null)
   const requested = useRef(0)
   const applied = useRef(0)
-  const [events, setEvents] = useState<RecordedEvent[]>([])
+  const [events, setEvents] = useState<RecordedEvent[] | null>(null)
   const icons = useIcons()
 
   useEffect(() => {
@@ -105,20 +110,21 @@ export function Viewer({ reader, name, onClose }: Props) {
   const playback = usePlayback(duration, time, setTime)
   const step = (direction: 1 | -1) => playback.skip(direction * STEP_MS)
   useHotkeys({ ArrowLeft: () => step(-1), ArrowRight: () => step(1) })
-  const kills = useMemo(() => killsOf(events), [events])
+  const kills = useMemo(() => killsOf(events ?? []), [events])
   useEffect(() => {
+    if (!events) return
     let current = true
     void findDeaths(kills, reader.frames()).then((value) => current && setDeaths(value))
     return () => {
       current = false
     }
-  }, [reader, kills])
+  }, [reader, events, kills])
 
   const { since, speed } = playback
-  const chat = useMemo(() => chatOf(events), [events])
+  const chat = useMemo(() => chatOf(events ?? []), [events])
   const frame = frames?.before ?? null
-  const map = frame ? findMap(findLayer(frame.session.map)?.map ?? '') : undefined
-  const image = useMapImage(map)
+  const mapInfo = frame ? findMap(findLayer(frame.session.map)?.map ?? '') : undefined
+  const image = useMapImage(mapInfo)
   const scene = useMemo(
     () =>
       sceneBetween(frames, time, {
@@ -128,7 +134,7 @@ export function Viewer({ reader, name, onClose }: Props) {
         language,
         spawns: timeline?.at(time) ?? [],
         activePoints: active?.at(time) ?? UNKNOWN,
-        deaths: fadingAt(deaths, time, since, speed),
+        deaths: fadingAt(deaths ?? [], time, since, speed),
         ...display,
       }),
     [
@@ -146,6 +152,21 @@ export function Viewer({ reader, name, onClose }: Props) {
       display,
     ],
   )
+
+  const shoot =
+    timeline && active && deaths
+      ? (): Shot => ({
+          reader,
+          view: map.current?.view() ?? null,
+          display,
+          selected,
+          language,
+          icons,
+          spawns: timeline,
+          active,
+          deaths,
+        })
+      : null
 
   return (
     <div ref={root} className={layout}>
@@ -169,6 +190,16 @@ export function Viewer({ reader, name, onClose }: Props) {
         </button>
         <button
           type="button"
+          aria-expanded={filming !== 'closed'}
+          disabled={duration === 0 || filming === 'working'}
+          title={t('video.hint')}
+          onClick={() => setFilming(filming === 'closed' ? 'open' : 'closed')}
+          className="rounded border border-line px-3 py-1 hover:border-accent disabled:opacity-50"
+        >
+          {t('video.export')}
+        </button>
+        <button
+          type="button"
           aria-pressed={board}
           title={t('board.keys')}
           onClick={toggleBoard}
@@ -184,9 +215,21 @@ export function Viewer({ reader, name, onClose }: Props) {
           {t('file.close')}
         </button>
       </div>
+      {filming !== 'closed' && (
+        <div className={mapOnly ? 'hidden' : undefined}>
+          <VideoExport
+            name={name}
+            duration={duration}
+            time={time}
+            shoot={shoot}
+            onWorking={(working) => setFilming(working ? 'working' : 'open')}
+          />
+        </div>
+      )}
       {board && <Scoreboard players={frame?.players ?? []} />}
       <div className={board ? 'hidden' : 'flex min-h-0 flex-1 gap-3'}>
         <MatchMap
+          handle={map}
           scene={scene}
           frame={frame}
           onSelect={setSelected}

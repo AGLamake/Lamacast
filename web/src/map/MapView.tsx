@@ -5,9 +5,11 @@ import {
   type Viewport,
   centerOn,
   centeredCamera,
+  fitScale,
   limit,
   panBy,
   zoomAt,
+  zoomLevel,
 } from './camera'
 import { nearestTo } from './pick'
 import { type Ctx, drawMap } from './renderer'
@@ -19,6 +21,18 @@ export interface MapHandle {
   center(): void
   /** Bring the camera back to the selected player and keep it there. */
   follow(): void
+  /** What the camera shows now, or null while the map is hidden. */
+  view(): Viewpoint | null
+}
+
+/** A camera without the size of its screen, to show the same place on another one. */
+export interface Viewpoint {
+  x: number
+  y: number
+  /** Compared with the whole map in view, which is 1. */
+  zoom: number
+  /** Whether the camera moves with the selected player. */
+  following: boolean
 }
 
 /** The players under the pointer, where it is and how big the map is, in screen pixels. */
@@ -110,7 +124,14 @@ export function MapView({
     invalidate()
   }
 
-  useImperativeHandle(ref, () => ({ invalidate, center: recenter, follow }))
+  function view(): Viewpoint | null {
+    if (camera.current === null || fitScale(viewport.current) === 0) return null
+    const { x, y } = camera.current
+    const zoom = zoomLevel(camera.current, viewport.current)
+    return { x, y, zoom, following: following.current !== null }
+  }
+
+  useImperativeHandle(ref, () => ({ invalidate, center: recenter, follow, view }))
 
   function keepSelectedInView() {
     if (following.current === null || camera.current === null) return
