@@ -5,7 +5,7 @@ import { mapName } from '../catalog/names'
 import { buildSpawnTimeline, type SpawnTimeline } from '../analysis/spawns'
 import { ALL_VISIBLE, type Visible } from '../map/scene'
 import { useMapImage } from '../map/useMapImage'
-import type { Frame, RecordedEvent, RecordingReader } from '../recording'
+import type { RecordedEvent, RecordingReader } from '../recording'
 import { useIcons } from '../map/useIcons'
 import { ChatPanel } from '../panels/ChatPanel'
 import { KillFeed } from '../panels/KillFeed'
@@ -19,7 +19,7 @@ import { Timeline } from '../replay/Timeline'
 import { usePlayback } from '../replay/usePlayback'
 import { type Death, fadingAt, findDeaths } from './deaths'
 import { MatchMap } from './MatchMap'
-import { covers, surrounding } from './surrounding'
+import { type Surrounding, covers, surrounding } from './surrounding'
 import { sceneBetween } from './view'
 
 const FEED_LINES = 30
@@ -37,7 +37,7 @@ export function Viewer({ reader, name, onClose }: Props) {
   const { language } = i18n
   const [duration, setDuration] = useState(0)
   const [time, setTime] = useState(0)
-  const [frames, setFrames] = useState<{ before: Frame; after: Frame } | null>(null)
+  const [frames, setFrames] = useState<Surrounding | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [timeline, setTimeline] = useState<SpawnTimeline | null>(null)
   const [visible, setVisible] = useState<Visible>(ALL_VISIBLE)

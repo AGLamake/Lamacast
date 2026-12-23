@@ -34,6 +34,22 @@ describe('surrounding', () => {
     expect(pair!.after.t).toBeGreaterThan(pair!.before.t)
   })
 
+  it('holds before the first frame, when the recording starts late', async () => {
+    const reader = await open()
+    const [first, second] = (await all(reader)).slice(1)
+    const late = {
+      frameAt: async () => first,
+      framesFrom: async function* () {
+        yield* [first, second]
+      },
+    } as unknown as RecordingReader
+    const pair = await surrounding(late, 0)
+    expect(pair!.before).toBe(first)
+    expect(covers(pair!, 0)).toBe(true)
+    expect(covers(pair!, first.t)).toBe(true)
+    expect(covers(pair!, second.t)).toBe(false)
+  })
+
   it('ends on the last frame', async () => {
     const reader = await open()
     const last = (await all(reader)).at(-1)!
