@@ -106,6 +106,7 @@ and fill it in `file/view.ts`, which both screens use.
 1. Write it in `lamacast/analysis/`, and in `web/src/analysis/` if recordings should show it.
 2. For live, add the result to `Update` and `Analyzer` in `service/update.py`, to the message in
    `service/protocol.py` and [its description](protocol.md), and read it in `web/src/live/stream.ts`.
+   Decide in `service/views.py` whether the public and the other team may see it.
 3. Check both sides against the same data. `tests/fixtures/` holds cases that Python and TypeScript share.
 
 Results are not stored in the recording. A better calculation therefore improves old recordings too.

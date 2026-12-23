@@ -11,6 +11,29 @@ uv run lamacast serve --replay match.lcast --speed 4     # a recording, four tim
 The stream is at `ws://127.0.0.1:7790/stream`. Change the address with `--listen` and
 `--listen-port`.
 
+## Who sees what
+
+By default the stream carries everything as it happens, which is for the server's admins only.
+Two options make a stream for others. What they hide never leaves the program, so no client can
+ask for it.
+
+| | default | `--public [MINUTES]` | `--team-of PLAYER_ID` |
+|---|---|---|---|
+| Delay | none | 5 minutes, from 3 to 60 | none |
+| Positions, squads, roles, vehicles | both teams | both teams | the player's team |
+| Garrisons and outposts | both teams | none | the player's team |
+| Names, kills, deaths, match score | yes | yes | yes |
+| Level and score of a player | yes | yes | the player's team |
+| Chat, admin camera, kicks, bans, raw log lines | yes | no | no |
+| Player ids | yes | numbers made up for the stream | numbers made up for the stream |
+
+- A delayed stream holds back everything, the end of the match too. A client that connects before
+  the delay has passed gets `hello` and then nothing until the first update is due.
+- `--team-of` follows the player when they change sides. While they are not on the server or have
+  no team, positions of both teams are hidden.
+- Hidden fields keep their place in the messages with an empty value: `null` for a position, `""`
+  for a squad, `[]` for `spawns`.
+
 ## Who may connect
 
 The server listens on `127.0.0.1` unless told otherwise. A live stream shows every player of both

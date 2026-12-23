@@ -1,9 +1,13 @@
 """Shares one observation session with clients that join and leave while it runs."""
 
+import asyncio
+from collections import deque
+
 from lamacast.model import AnyEvent, MatchStart
 from lamacast.service import protocol
 from lamacast.service.session import ObservationSession, Subscription
 from lamacast.service.update import Update
+from lamacast.service.views import AdminView, View
 
 CLIENT_QUEUE = 120  # updates a client may lag behind before it is sent a snapshot instead
 
@@ -13,10 +17,19 @@ class StreamHub:
 
     Each update is encoded once, whatever the number of clients. A client that joins late, or
     falls more than `client_queue` updates behind, starts over from a snapshot.
+
+    The view decides what clients see and how late. The hub itself holds nothing else, so
+    neither a snapshot nor a late client can get around it. A session may feed several hubs.
     """
 
-    def __init__(self, session: ObservationSession, client_queue: int = CLIENT_QUEUE) -> None:
+    def __init__(
+        self,
+        session: ObservationSession,
+        client_queue: int = CLIENT_QUEUE,
+        view: View | None = None,
+    ) -> None:
         self._session = session
+        self._view = view or AdminView()
         self._updates = session.subscribe()
         self._client_queue = client_queue
         self._clients: set[Subscription[str]] = set()
@@ -30,18 +43,45 @@ class StreamHub:
         return self._session.reason or "error"
 
     async def run(self) -> None:
-        """Pass the session on to the clients until it ends."""
-        async for update in self._updates:
-            if self._starts_match(update):
-                self._events.clear()
-            self._latest = update
-            self._events.extend(update.events)
-            message = protocol.update_message(update)
+        """Pass the session on to the clients until it ends.
+
+        A delayed stream plays out what it still holds, unless the session was stopped.
+        """
+        try:
+            await self._relay()
+        finally:
+            self.ended = True
             for client in self._clients:
-                client.deliver(message)
-        self.ended = True
+                client.deliver(None)
+
+    async def _relay(self) -> None:
+        now = asyncio.get_running_loop().time
+        held: deque[tuple[float, Update]] = deque()  # (when to send, what)
+        while True:
+            while held and held[0][0] <= now():
+                self._send(held.popleft()[1])
+            try:
+                async with asyncio.timeout_at(held[0][0] if held else None):
+                    update = await anext(self._updates)
+            except TimeoutError:
+                continue
+            except StopAsyncIteration:
+                break
+            held.append((now() + self._view.delay, self._view.show(update)))
+        if self._session.reason == "stopped":
+            return
+        for due, update in held:
+            await asyncio.sleep(due - now())
+            self._send(update)
+
+    def _send(self, update: Update) -> None:
+        if self._starts_match(update):
+            self._events.clear()
+        self._latest = update
+        self._events.extend(update.events)
+        message = protocol.update_message(update)
         for client in self._clients:
-            client.deliver(None)
+            client.deliver(message)
 
     def _starts_match(self, update: Update) -> bool:
         """A live server goes on from match to match; a snapshot holds only the current one."""

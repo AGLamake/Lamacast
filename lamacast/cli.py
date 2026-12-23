@@ -20,12 +20,16 @@ from lamacast.service import (
     LivePacing,
     ObservationSession,
     Pacing,
+    PublicView,
     ReplayPacing,
     StreamHub,
     StreamServer,
+    TeamView,
+    View,
 )
 from lamacast.service.match import record_match
 from lamacast.service.server import DEFAULT_PORT, is_loopback
+from lamacast.service.views import PUBLIC_DELAY
 from lamacast.sources import CrconSource, RconSource, RecordingSource, Source, SourceError
 
 PASSWORD_VARIABLE = "LAMACAST_RCON_PASSWORD"
@@ -80,6 +84,21 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="URL",
         help="a web page allowed to connect, e.g. http://localhost:5173; may be repeated",
     )
+    view = serve.add_mutually_exclusive_group()
+    view.add_argument(
+        "--public",
+        nargs="?",
+        type=float,
+        const=PUBLIC_DELAY / 60,
+        metavar="MINUTES",
+        help="stream both teams this much later (3 to 60, default: 5), without spawn points, "
+        "chat, admin actions and player ids",
+    )
+    view.add_argument(
+        "--team-of",
+        metavar="PLAYER_ID",
+        help="stream without delay, but only what the team of this player knows",
+    )
     serve.epilog = (
         f"{SECRETS_HELP} Clients must bring "
         f"the token from {TOKEN_VARIABLE}, if it is set; when listening beyond this computer "
@@ -128,7 +147,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if getattr(args, "host", None) and args.port is None:
         parser.error("--host needs --port")
     if args.command == "serve":
-        return run_serve(args)
+        try:
+            view = stream_view(args)
+        except ValueError as error:
+            parser.error(str(error))
+        return run_serve(args, view)
     if args.command == "bot":
         return run_bot(args)
     if args.command == "convert":
@@ -204,7 +227,13 @@ def run_bot(args: argparse.Namespace) -> int:
     return 0
 
 
-def run_serve(args: argparse.Namespace) -> int:
+def stream_view(args: argparse.Namespace) -> View | None:
+    if args.public is not None:
+        return PublicView(args.public * 60)
+    return TeamView(args.team_of) if args.team_of else None
+
+
+def run_serve(args: argparse.Namespace, view: View | None = None) -> int:
     token = os.environ.get(TOKEN_VARIABLE)
     if not token and not is_loopback(args.listen):
         token = secrets.token_urlsafe(24)
@@ -219,6 +248,7 @@ def run_serve(args: argparse.Namespace) -> int:
                 port=args.listen_port,
                 token=token,
                 origins=args.allow_origin,
+                view=view,
             )
         )
     except KeyboardInterrupt:
@@ -264,11 +294,12 @@ async def serve(
     port: int,
     token: str | None = None,
     origins: Sequence[str] = (),
+    view: View | None = None,
 ) -> None:
     """Stream until the source ends or the task is cancelled; clients always hear the end."""
     async with connection as source:
         session = ObservationSession(source, pacing=pacing)
-        hub = StreamHub(session)
+        hub = StreamHub(session, view=view)
         async with StreamServer(
             hub, kind, host=host, port=port, token=token, origins=origins
         ) as server:
