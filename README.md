@@ -52,6 +52,8 @@ The desktop app is for admins: it needs access to the server. It runs on Windows
 
 Step by step, with the CRCON user and token: [Connect your server](docs/admins.md).
 
+To show the kill feed or a minimap on a stream: [Overlays for OBS](docs/streamers.md).
+
 A live view shows both teams in real time, so keep it to admins who are not playing. Recordings hold
 player IDs and the whole chat: think of that before you share them.
 
