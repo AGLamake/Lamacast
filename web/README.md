@@ -122,6 +122,7 @@ without a limit, and imported in Lamacast on another computer.
 ## Publishing
 
 The workflow `.github/workflows/pages.yml` builds the page on every push to `main` and
-publishes it to GitHub Pages under `/<repository>/`. It is off by default: switch Pages on in
+publishes it to GitHub Pages: at the root of the custom domain set there, or under `/<repository>/`
+without one. It is off by default: switch Pages on in
 the repository settings (Pages, source: GitHub Actions) and set the repository variable `PAGES` to
 `true`.
