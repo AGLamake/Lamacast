@@ -1,25 +1,27 @@
-"""Which of the three points of a row is in play, guessed from who stood on them at a capture.
+"""Which of the three points of a row is in play, guessed by playing out the capture of each.
 
-The server lists every point a row may have, not the one chosen for the match. A capture takes about
-two minutes of being stronger on the active point, so when a row changes hands, every point of it
-scores the new owner's lead in strength summed over that time. The scores of all captures of the row
-add up, and the best point is the active one. The choice lasts the whole match: an
-`ActiveTimeline` gives it from the first second. This mirrors `web/src/analysis/active.ts`.
+The server lists every point a row may have, not the one chosen for the match. A capture takes two
+minutes of being stronger on the point, so a `Gauge` runs on every point of a contested row. When
+the row changes hands, the gauge of the active point must have just filled up; a gauge that fills
+while the row stays put is not on the active point. The point that is off by the fewest seconds is
+the one. The choice lasts the whole match: an `ActiveTimeline` gives it from the first second.
+This mirrors `web/src/analysis/active.ts`.
 """
 
-from collections import defaultdict, deque
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from math import inf
 
-from lamacast.analysis.capture import ROWS, candidate_points, capture_state
+from lamacast.analysis.capture import ROWS, CaptureState, capture_state
 from lamacast.analysis.overview import locate
 from lamacast.analysis.zones import capture_lead
 from lamacast.catalog import Catalog, Layer, load_catalog
 from lamacast.model import Frame, GameMode, Session, Side
 
-WINDOW = 120_000  # ms, how long a capture takes
-MARGIN = 90  # the best point wins by this much: one player in the zone for half a minute
-MAX_STEP = 2  # a gap in the recording does not count as a lead
+CAPTURE = 120  # seconds to take a point
+DOUBT = 60  # the most seconds one fight can count against a point
+MARGIN = 20  # the best point is ahead of the others by this many seconds
+MAX_STEP = 2  # a gap in the recording does not move the gauges
 
 ActivePoints = tuple[str | None, ...]
 """Id of the active point of each row in coordinate order, None where it is not known."""
@@ -48,22 +50,46 @@ def build_active_timeline(
 
 
 @dataclass(slots=True)
+class Gauge:
+    """The capture of one point: the stronger side fills it, the other drains it as fast."""
+
+    owner: Side
+    side: Side = Side.NONE
+    seconds: float = 0
+    excess: float = 0  # how long it stayed full without the row changing hands
+
+    def feed(self, lead: int, step: float) -> None:
+        """Move by `step` seconds; `lead` is the allies' strength minus the axis'."""
+        if lead == 0:
+            return
+        stronger = Side.ALLIES if lead > 0 else Side.AXIS
+        if self.seconds == 0:
+            self.side = stronger
+        if self.side is self.owner:
+            return
+        if stronger is self.side:
+            self.seconds = min(self.seconds + step, CAPTURE + DOUBT)
+        else:
+            self.seconds = max(self.seconds - step, 0)
+        self.excess = max(self.excess, self.seconds - CAPTURE)
+
+    def error(self, taker: Side = Side.NONE) -> float:
+        """Seconds this point is off, given who took the row, if anyone did."""
+        if taker is Side.NONE:
+            return self.excess
+        filled = self.seconds if self.side is taker else 0
+        return min(max(self.excess, abs(CAPTURE - filled)), DOUBT)
+
+
+@dataclass(slots=True)
 class _Match:
     start: int
-    scores: list[dict[str, float]] = field(
-        default_factory=lambda: [defaultdict(float) for _ in range(ROWS)]
-    )
+    errors: list[dict[str, float]] = field(default_factory=lambda: [{} for _ in range(ROWS)])
 
-    def points(self) -> ActivePoints:
-        return tuple(_winner(scores) for scores in self.scores)
-
-
-@dataclass(frozen=True, slots=True)
-class _Moment:
-    """The allies' lead on each contested point, times the seconds it lasted."""
-
-    t: int
-    leads: dict[str, float]
+    def points(self, gauges: dict[int, dict[str, Gauge]]) -> ActivePoints:
+        return tuple(
+            _closest(_added(errors, gauges.get(row))) for row, errors in enumerate(self.errors)
+        )
 
 
 class ActiveTracker:
@@ -73,56 +99,75 @@ class ActiveTracker:
         self._catalog = catalog or load_catalog()
         self._matches: list[_Match] = []
         self._previous: Frame | None = None
-        self._recent: deque[_Moment] = deque()
+        self._gauges: dict[int, dict[str, Gauge]] = {}
 
     def feed(self, frame: Frame) -> None:
         previous, self._previous = self._previous, frame
         place = locate(frame.session, self._catalog)
         if previous is None or _restarted(previous, frame, place[0] if place else None):
+            self._settle_all()
             self._matches.append(_Match(frame.t))
-            self._recent.clear()
             previous = None
         if place is None or place[0].mode not in (GameMode.WARFARE, GameMode.OFFENSIVE):
             return
         layer, game_map = place
         state = capture_state(layer, game_map, frame.session)
         if previous is not None:
-            before = capture_state(layer, game_map, previous.session).owners
-            changed = [row for row in range(ROWS) if before[row] is not state.owners[row]]
-            if len(changed) == 1:
-                self._capture(layer, changed[0], state.owners[changed[0]], frame.t)
-            if changed:
-                self._recent.clear()  # the next capture starts from nothing
+            self._follow(capture_state(layer, game_map, previous.session), state)
         step = min((frame.t - previous.t) / 1000, MAX_STEP) if previous else 0
-        leads = {
-            point.id: capture_lead(point, frame.players) * step
-            for point in candidate_points(layer, state)
-        }
-        self._recent.append(_Moment(frame.t, leads))
-        while self._recent[0].t < frame.t - WINDOW:
-            self._recent.popleft()
+        for row in state.contested:
+            points = layer.layout.sectors[row]
+            gauges = self._gauges.setdefault(
+                row, {point.id: Gauge(state.owners[row]) for point in points}
+            )
+            for point in points:
+                gauges[point.id].feed(capture_lead(point, frame.players), step)
 
     def timeline(self) -> ActiveTimeline:
-        return ActiveTimeline(tuple((match.start, match.points()) for match in self._matches))
-
-    def _capture(self, layer: Layer, row: int, side: Side, t: int) -> None:
-        if side is Side.NONE:
-            return
-        sign = 1 if side is Side.ALLIES else -1
-        scores = self._matches[-1].scores[row]
-        for point in layer.layout.sectors[row]:
-            scores[point.id] += sign * sum(
-                moment.leads.get(point.id, 0) for moment in self._recent if moment.t >= t - WINDOW
+        """What is known so far, the fights still going on included."""
+        last = self._matches[-1] if self._matches else None
+        return ActiveTimeline(
+            tuple(
+                (match.start, match.points(self._gauges if match is last else {}))
+                for match in self._matches
             )
+        )
+
+    def _follow(self, before: CaptureState, after: CaptureState) -> None:
+        """Close the fights that ended between two frames."""
+        changed = [row for row in range(ROWS) if before.owners[row] is not after.owners[row]]
+        if len(changed) > 1:  # a gap in the recording: nobody saw how the rows were taken
+            self._gauges.clear()
+        for row in list(self._gauges):
+            if row in changed:
+                self._settle(row, after.owners[row])
+            elif row not in after.contested:
+                self._settle(row)
+
+    def _settle(self, row: int, taker: Side = Side.NONE) -> None:
+        match = self._matches[-1]
+        match.errors[row] = _added(match.errors[row], self._gauges.pop(row), taker)
+
+    def _settle_all(self) -> None:
+        for row in list(self._gauges):
+            self._settle(row)
 
 
-def _winner(scores: dict[str, float]) -> str | None:
-    """The point clearly ahead of the others and of zero, if there is one."""
-    if not scores:
+def _added(
+    errors: dict[str, float], gauges: dict[str, Gauge] | None, taker: Side = Side.NONE
+) -> dict[str, float]:
+    if gauges is None:
+        return errors
+    return {point: errors.get(point, 0) + gauge.error(taker) for point, gauge in gauges.items()}
+
+
+def _closest(errors: dict[str, float]) -> str | None:
+    """The point with the smallest error, if the others are clearly further off."""
+    if not errors:
         return None
-    best = max(scores, key=lambda point: scores[point])
-    runner_up = max((score for point, score in scores.items() if point != best), default=0)
-    return best if scores[best] - max(0, runner_up) >= MARGIN else None
+    best = min(errors, key=lambda point: errors[point])
+    second = min((error for point, error in errors.items() if point != best), default=inf)
+    return best if second - errors[best] >= MARGIN else None
 
 
 def _restarted(before: Frame, after: Frame, layer: Layer | None) -> bool:

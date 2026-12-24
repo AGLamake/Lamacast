@@ -1,6 +1,7 @@
 import { type Objective, findLayer } from '../catalog'
 import type { Frame, PlayerRow, SessionRow } from '../recording'
-import { ActiveTracker, UNKNOWN } from './active'
+import { ActiveTracker, Gauge, UNKNOWN } from './active'
+import type { Owner } from './territory'
 
 const LAYER = 'kharkov_warfare'
 const [first, second, third] = findLayer(LAYER)!.layout.sectors[2]
@@ -20,10 +21,10 @@ function frame(seconds: number, score: [number, number], ...players: PlayerRow[]
   return { t: seconds * 1000, session, players }
 }
 
-/** The players stand still for 40 seconds until the axis takes the middle row. */
+/** The players stand still for two minutes until the axis takes the middle row. */
 function taking(start: number, ...players: PlayerRow[]): Frame[] {
-  const waiting = Array.from({ length: 40 }, (_, i) => frame(start + i, [2, 2], ...players))
-  return [...waiting, frame(start + 40, [2, 3], ...players)]
+  const waiting = Array.from({ length: 121 }, (_, i) => frame(start + i, [2, 2], ...players))
+  return [...waiting, frame(start + 121, [2, 3], ...players)]
 }
 
 function timelineOf(frames: Frame[]) {
@@ -32,47 +33,72 @@ function timelineOf(frames: Frame[]) {
   return tracker.timeline()
 }
 
+/** Moves are pairs of the allies' lead and the seconds it lasted. */
+function gauge(owner: Owner, ...moves: [number, number][]): Gauge {
+  const result = new Gauge(owner)
+  for (const [lead, seconds] of moves) {
+    for (let i = 0; i < seconds; i++) result.feed(lead, 1)
+  }
+  return result
+}
+
+describe('the gauge of a point', () => {
+  it('fills in two minutes however big the lead', () => {
+    expect(gauge('none', [1, 120]).error('allies')).toBe(0)
+    expect(gauge('none', [30, 90]).error('allies')).toBe(30)
+  })
+
+  it('pauses while the sides are even', () => {
+    expect(gauge('axis', [2, 60], [0, 300], [2, 60]).error('allies')).toBe(0)
+  })
+
+  it('drains at the same pace when the lead changes', () => {
+    expect(gauge('axis', [3, 80], [-1, 30], [1, 70]).error('allies')).toBe(0)
+  })
+
+  it('goes back to the previous owner, or to nobody, once drained', () => {
+    expect(gauge('axis', [3, 80], [-1, 200]).error()).toBe(0)
+    expect(gauge('none', [3, 80], [-1, 200]).error('axis')).toBe(0)
+  })
+
+  it('counts against the point when it is full and nobody takes the row', () => {
+    expect(gauge('axis', [1, 160], [-1, 500]).error()).toBe(40)
+  })
+})
+
 describe('active points', () => {
   it('are known for the whole match after a capture', () => {
     const timeline = timelineOf(taking(0, on(second, 'axis'), on(first, 'allies')))
-    expect(timeline.at(90_000)).toEqual([null, null, second.id, null, null])
-    expect(timeline.at(0)).toEqual(timeline.at(90_000))
+    expect(timeline.at(200_000)).toEqual([null, null, second.id, null, null])
+    expect(timeline.at(0)).toEqual(timeline.at(200_000))
   })
 
-  it('go to the stronger lead of the new owner', () => {
-    const crowd = [on(second, 'axis'), on(second, 'axis'), on(second, 'axis'), on(third, 'axis')]
-    expect(timelineOf(taking(0, ...crowd)).at(0)[2]).toBe(second.id)
-  })
-
-  it('stay unknown when the new owner led evenly on two points, or on none', () => {
-    const even = [on(second, 'axis'), on(third, 'axis')]
+  it('stay unknown when two points were held alike, or none', () => {
+    const even = [on(second, 'axis'), on(third, 'axis'), on(third, 'axis')]
     expect(timelineOf(taking(0, ...even)).at(0)).toEqual(UNKNOWN)
     expect(timelineOf(taking(0)).at(0)).toEqual(UNKNOWN)
   })
 
   it('count players in the squares around a point for a third', () => {
-    const near = Array.from({ length: 7 }, () => beside(third, 'axis'))
+    const near = [1, 2, 3].map(() => beside(second, 'allies'))
     const inside = on(second, 'axis')
-    expect(timelineOf(taking(0, inside, ...near)).at(0)[2]).toBe(third.id)
-    expect(timelineOf(taking(0, inside, ...near.slice(0, 3))).at(0)).toEqual(UNKNOWN)
+    expect(timelineOf(taking(0, inside, ...near)).at(0)).toEqual(UNKNOWN)
+    expect(timelineOf(taking(0, inside, ...near.slice(1))).at(0)[2]).toBe(second.id)
+  })
+
+  it('are found by ruling out points held for long without a capture', () => {
+    const crowd = [on(first, 'allies'), on(third, 'axis')]
+    const frames = Array.from({ length: 180 }, (_, i) => frame(i, [2, 2], ...crowd))
+    expect(timelineOf(frames.slice(0, 120)).at(0)).toEqual(UNKNOWN)
+    expect(timelineOf(frames).at(0)[2]).toBe(second.id)
   })
 
   it('start over with a new match on the same map', () => {
     const timeline = timelineOf([
       ...taking(0, on(first, 'axis')),
-      ...taking(100, on(third, 'axis')),
+      ...taking(200, on(third, 'axis')),
     ])
-    expect(timeline.at(100_000)[2]).toBe(third.id)
-    expect(timeline.at(99_000)[2]).toBe(first.id)
-  })
-
-  it('stay unknown when two captures of a row disagree equally', () => {
-    const held = Array.from({ length: 40 }, (_, i) => frame(41 + i, [2, 3], on(third, 'allies')))
-    const frames = [
-      ...taking(0, on(first, 'axis')),
-      ...held,
-      frame(81, [3, 2], on(third, 'allies')),
-    ]
-    expect(timelineOf(frames).at(0)).toEqual(UNKNOWN)
+    expect(timeline.at(200_000)[2]).toBe(third.id)
+    expect(timeline.at(199_000)[2]).toBe(first.id)
   })
 })

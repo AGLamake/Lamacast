@@ -1,21 +1,23 @@
 import { type Layer, type Objective, findLayer, findMap } from '../catalog'
 import type { Frame, PlayerRow, SessionRow } from '../recording'
-import { type Owner, territoryOf } from './territory'
+import { type Owner, type Territory, territoryOf } from './territory'
 
 /**
- * Which of the three points of a row is in play, guessed from who stood on them at a capture.
+ * Which of the three points of a row is in play, guessed by playing out the capture of each.
  *
  * The server lists every point a row may have, not the one chosen for the match. A capture takes
- * about two minutes of being stronger on the active point, so when a row changes hands, every point
- * of it scores the new owner's lead in strength summed over that time. The scores of all captures
- * of the row add up, and the best point is the active one. The choice lasts the whole match:
- * `ActiveTimeline.at(t)` gives it from the first second. This mirrors `lamacast.analysis.active`.
+ * two minutes of being stronger on the point, so a `Gauge` runs on every point of a contested row.
+ * When the row changes hands, the gauge of the active point must have just filled up; a gauge that
+ * fills while the row stays put is not on the active point. The point that is off by the fewest
+ * seconds is the one. The choice lasts the whole match: `ActiveTimeline.at(t)` gives it from the
+ * first second. This mirrors `lamacast.analysis.active`.
  */
 
 const ROWS = 5
-const WINDOW = 120_000 // ms, how long a capture takes
-const MARGIN = 90 // the best point wins by this much: one player in the zone for half a minute
-const MAX_STEP = 2 // a gap in the recording does not count as a lead
+const CAPTURE = 120 // seconds to take a point
+const DOUBT = 60 // the most seconds one fight can count against a point
+const MARGIN = 20 // the best point is ahead of the others by this many seconds
+const MAX_STEP = 2 // a gap in the recording does not move the gauges
 
 const IN_ZONE = 3 // what a player adds to a capture from inside the zone
 const IN_SQUARES = 1 // and from the four squares around it
@@ -52,70 +54,112 @@ export async function buildActiveTimeline(frames: AsyncIterable<Frame>): Promise
   return tracker.timeline()
 }
 
-/** The allies' lead on each contested point, times the seconds it lasted. */
-interface Moment {
-  t: number
-  leads: Map<string, number>
+/** The capture of one point: the stronger side fills it, the other drains it at the same pace. */
+export class Gauge {
+  private side: Owner = 'none'
+  private seconds = 0
+  private excess = 0 // how long it stayed full without the row changing hands
+
+  constructor(private readonly owner: Owner) {}
+
+  /** Moves by `step` seconds; `lead` is the allies' strength minus the axis'. */
+  feed(lead: number, step: number): void {
+    if (lead === 0) return
+    const stronger = lead > 0 ? 'allies' : 'axis'
+    if (this.seconds === 0) this.side = stronger
+    if (this.side === this.owner) return
+    this.seconds =
+      stronger === this.side
+        ? Math.min(this.seconds + step, CAPTURE + DOUBT)
+        : Math.max(this.seconds - step, 0)
+    this.excess = Math.max(this.excess, this.seconds - CAPTURE)
+  }
+
+  /** Seconds this point is off, given who took the row, if anyone did. */
+  error(taker: Owner = 'none'): number {
+    if (taker === 'none') return this.excess
+    const filled = this.side === taker ? this.seconds : 0
+    return Math.min(Math.max(this.excess, Math.abs(CAPTURE - filled)), DOUBT)
+  }
 }
+
+type Errors = ReadonlyMap<string, number>
+type Gauges = ReadonlyMap<string, Gauge>
 
 /** Collects active points from frames fed in time order; read them with `timeline()`. */
 export class ActiveTracker {
-  private matches: { start: number; scores: Map<string, number>[] }[] = []
+  private matches: { start: number; errors: Errors[] }[] = []
   private previous: Frame | null = null
-  private recent: Moment[] = []
+  private gauges = new Map<number, Gauges>()
 
   feed(frame: Frame): void {
     const layer = findLayer(frame.session.map)
     let previous = this.previous
     this.previous = frame
     if (previous === null || restarted(previous, frame, layer)) {
-      const scores = Array.from({ length: ROWS }, () => new Map<string, number>())
-      this.matches.push({ start: frame.t, scores })
-      this.recent = []
+      for (const row of [...this.gauges.keys()]) this.settle(row)
+      this.matches.push({ start: frame.t, errors: Array.from({ length: ROWS }, () => new Map()) })
       previous = null
     }
     if (!layer || !picksPoints(layer)) return
     const map = findMap(layer.map)
-    const { owners, contested } = territoryOf(layer, map, frame.session)
-    if (previous) {
-      const before = territoryOf(layer, map, previous.session).owners
-      const changed = owners.flatMap((owner, row) => (owner === before[row] ? [] : [row]))
-      if (changed.length === 1) this.capture(layer, changed[0], owners[changed[0]], frame.t)
-      if (changed.length) this.recent = [] // the next capture starts from nothing
+    const state = territoryOf(layer, map, frame.session)
+    if (previous) this.follow(territoryOf(layer, map, previous.session), state)
+    const step = previous ? Math.min((frame.t - previous.t) / 1000, MAX_STEP) : 0
+    for (const row of state.contested) {
+      const points = layer.layout.sectors[row]
+      const gauges =
+        this.gauges.get(row) ?? new Map(points.map((p) => [p.id, new Gauge(state.owners[row])]))
+      this.gauges.set(row, gauges)
+      for (const point of points)
+        gauges.get(point.id)?.feed(captureLead(point, frame.players), step)
     }
-    const seconds = previous ? Math.min((frame.t - previous.t) / 1000, MAX_STEP) : 0
-    const candidates = contested.flatMap((row) => layer.layout.sectors[row])
-    this.recent.push({
-      t: frame.t,
-      leads: new Map(candidates.map((p) => [p.id, captureLead(p, frame.players) * seconds])),
-    })
-    while (this.recent[0].t < frame.t - WINDOW) this.recent.shift()
   }
 
+  /** What is known so far, the fights still going on included. */
   timeline(): ActiveTimeline {
+    const last = this.matches.length - 1
     return new ActiveTimeline(
-      this.matches.map(({ start, scores }) => ({ start, points: scores.map(winner) })),
+      this.matches.map(({ start, errors }, i) => ({
+        start,
+        points: errors.map((each, row) =>
+          closest(i === last ? added(each, this.gauges.get(row)) : each),
+        ),
+      })),
     )
   }
 
-  private capture(layer: Layer, row: number, side: Owner, t: number): void {
-    if (side === 'none') return
-    const sign = side === 'allies' ? 1 : -1
-    const scores = this.matches[this.matches.length - 1].scores[row]
-    const moments = this.recent.filter((moment) => moment.t >= t - WINDOW)
-    for (const { id } of layer.layout.sectors[row]) {
-      const lead = moments.reduce((sum, moment) => sum + (moment.leads.get(id) ?? 0), 0)
-      scores.set(id, (scores.get(id) ?? 0) + sign * lead)
+  /** Closes the fights that ended between two frames. */
+  private follow(before: Territory, after: Territory): void {
+    const changed = after.owners.flatMap((owner, row) =>
+      owner === before.owners[row] ? [] : [row],
+    )
+    // A gap in the recording: nobody saw how the rows were taken.
+    if (changed.length > 1) this.gauges.clear()
+    for (const row of [...this.gauges.keys()]) {
+      if (changed.includes(row)) this.settle(row, after.owners[row])
+      else if (!after.contested.includes(row)) this.settle(row)
     }
+  }
+
+  private settle(row: number, taker?: Owner): void {
+    const { errors } = this.matches[this.matches.length - 1]
+    errors[row] = added(errors[row], this.gauges.get(row), taker)
+    this.gauges.delete(row)
   }
 }
 
-/** The point clearly ahead of the others and of zero, if there is one. */
-function winner(scores: Map<string, number>): string | null {
-  const ranked = [...scores].sort(([, a], [, b]) => b - a)
+function added(errors: Errors, gauges: Gauges | undefined, taker?: Owner): Errors {
+  if (!gauges) return errors
+  return new Map([...gauges].map(([id, g]) => [id, (errors.get(id) ?? 0) + g.error(taker)]))
+}
+
+/** The point with the smallest error, if the others are clearly further off. */
+function closest(errors: Errors): string | null {
+  const ranked = [...errors].sort(([, a], [, b]) => a - b)
   if (!ranked.length) return null
-  const [[best, top], second] = ranked
-  return top - Math.max(0, second?.[1] ?? 0) >= MARGIN ? best : null
+  const [[best, error], second] = ranked
+  return (second?.[1] ?? Infinity) - error >= MARGIN ? best : null
 }
 
 /** How far the allies are ahead in capture strength; below zero the axis are. */
