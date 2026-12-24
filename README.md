@@ -13,11 +13,10 @@ Server admins can also watch their own server live.
 Lamacast only watches and records: the game server receives read-only commands and nothing else.
 It is an unofficial fan project, not affiliated with or endorsed by Team17.
 
-> Work in progress: the viewer and the desktop app work, the first release is not out yet.
-
 ## Watch a match
 
 You need a recording, a file ending in `.lcast`. Ask the admins of the server you played on.
+To have a look first, download `example-foy.lcast` from [Releases](https://github.com/AGLamake/Lamacast/releases).
 
 1. Open [cast.lamake.ru](https://cast.lamake.ru/). There is nothing to install.
 2. Drop the file on the page or choose it. It is read in your browser and is not uploaded.
@@ -41,8 +40,8 @@ match as a text file.
 
 The desktop app is for admins: it needs access to the server. It runs on Windows.
 
-1. Download `LamacastApp-win-Setup.exe` from [Releases](https://github.com/AGLamake/Lamacast/releases)
-   once the first release is out. Until then, run the app from source, see [Development](#development).
+1. Download `LamacastApp-win-Setup.exe` from [Releases](https://github.com/AGLamake/Lamacast/releases) and run it.
+   The installer is not signed yet, so Windows may warn you: press "More info", then "Run anyway".
 2. Press "Add server" and choose the connection:
    - **RCON**: the address and RCON port, such as `203.0.113.5:7779`, and the RCON password. All three
      are in the panel of your hosting.

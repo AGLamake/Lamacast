@@ -5,7 +5,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-The first release, 0.1.0, is being prepared.
+## [0.1.0] - 2026-12-24
+
+The first release.
 
 ### Added
 

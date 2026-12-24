@@ -16,8 +16,8 @@ concurrency:
 
 jobs:
   deploy:
-    # GitHub Pages is not available for a private repository on a free plan
-    if: ${{ !github.event.repository.private }}
+    # Runs only where the repository variable PAGES is set to true, with Pages switched on
+    if: ${{ vars.PAGES == 'true' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
