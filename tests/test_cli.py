@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from websockets.asyncio.client import connect
 
-from lamacast import cli
+from lamacast import __version__, cli
 from lamacast.model import AnyEvent, Frame, GameMode, MatchEnd, Player, Position, Session, Side
 from lamacast.recording import RecordingReader
 from lamacast.service import LivePacing, ReplayPacing
@@ -255,7 +255,7 @@ def test_serve_streams_a_recording_to_the_end(capsys: pytest.CaptureFixture[str]
     assert messages[0] == {
         "type": "hello",
         "protocol": 1,
-        "app": "0.1.0",
+        "app": __version__,
         "source": "replay",
         "view": "admin",
     }
