@@ -93,6 +93,19 @@ describe('active points', () => {
     expect(timelineOf(frames).at(0)[2]).toBe(second.id)
   })
 
+  it('count only the zone in Offensive, where a capture takes a minute', () => {
+    const map = 'lakebalaton_offensiverus_day'
+    const [taken, crowded] = findLayer(map)!.layout.sectors[4]
+    const players = [on(taken, 'allies'), beside(crowded, 'allies'), beside(crowded, 'allies')]
+    const at = (seconds: number, score: number): Frame => ({
+      t: seconds * 1000,
+      session: { map, allied_score: score, axis_score: 0 } as SessionRow,
+      players,
+    })
+    const frames = [...Array.from({ length: 61 }, (_, i) => at(i, 0)), at(61, 1)]
+    expect(timelineOf(frames).at(0)[4]).toBe(taken.id)
+  })
+
   it('start over with a new match on the same map', () => {
     const timeline = timelineOf([
       ...taking(0, on(first, 'axis')),

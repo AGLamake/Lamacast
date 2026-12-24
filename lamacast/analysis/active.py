@@ -1,7 +1,7 @@
 """Which of the three points of a row is in play, guessed by playing out the capture of each.
 
-The server lists every point a row may have, not the one chosen for the match. A capture takes two
-minutes of being stronger on the point, so a `Gauge` runs on every point of a contested row. When
+The server lists every point a row may have, not the one chosen for the match. A capture takes some
+time of being stronger on the point, so a `Gauge` runs on every point of a contested row. When
 the row changes hands, the gauge of the active point must have just filled up; a gauge that fills
 while the row stays put is not on the active point. The point that is off by the fewest seconds is
 the one. The choice lasts the whole match: an `ActiveTimeline` gives it from the first second.
@@ -18,7 +18,10 @@ from lamacast.analysis.zones import capture_lead
 from lamacast.catalog import Catalog, Layer, load_catalog
 from lamacast.model import Frame, GameMode, Session, Side
 
-CAPTURE = 120  # seconds to take a point
+CAPTURE = 120  # seconds to take a point in Warfare
+# In Offensive only the zone counts. One player alone needs a minute there; whether more
+# players are faster is not known.
+OFFENSIVE_CAPTURE = 60
 DOUBT = 60  # the most seconds one fight can count against a point
 MARGIN = 20  # the best point is ahead of the others by this many seconds
 MAX_STEP = 2  # a gap in the recording does not move the gauges
@@ -54,6 +57,7 @@ class Gauge:
     """The capture of one point: the stronger side fills it, the other drains it as fast."""
 
     owner: Side
+    length: float = CAPTURE
     side: Side = Side.NONE
     seconds: float = 0
     excess: float = 0  # how long it stayed full without the row changing hands
@@ -68,17 +72,17 @@ class Gauge:
         if self.side is self.owner:
             return
         if stronger is self.side:
-            self.seconds = min(self.seconds + step, CAPTURE + DOUBT)
+            self.seconds = min(self.seconds + step, self.length + DOUBT)
         else:
             self.seconds = max(self.seconds - step, 0)
-        self.excess = max(self.excess, self.seconds - CAPTURE)
+        self.excess = max(self.excess, self.seconds - self.length)
 
     def error(self, taker: Side = Side.NONE) -> float:
         """Seconds this point is off, given who took the row, if anyone did."""
         if taker is Side.NONE:
             return self.excess
         filled = self.seconds if self.side is taker else 0
-        return min(max(self.excess, abs(CAPTURE - filled)), DOUBT)
+        return min(max(self.excess, abs(self.length - filled)), DOUBT)
 
 
 @dataclass(slots=True)
@@ -115,13 +119,16 @@ class ActiveTracker:
         if previous is not None:
             self._follow(capture_state(layer, game_map, previous.session), state)
         step = min((frame.t - previous.t) / 1000, MAX_STEP) if previous else 0
+        warfare = layer.mode is GameMode.WARFARE
+        length = CAPTURE if warfare else OFFENSIVE_CAPTURE
         for row in state.contested:
             points = layer.layout.sectors[row]
             gauges = self._gauges.setdefault(
-                row, {point.id: Gauge(state.owners[row]) for point in points}
+                row, {point.id: Gauge(state.owners[row], length) for point in points}
             )
             for point in points:
-                gauges[point.id].feed(capture_lead(point, frame.players), step)
+                lead = capture_lead(point, frame.players, squares=warfare)
+                gauges[point.id].feed(lead, step)
 
     def timeline(self) -> ActiveTimeline:
         """What is known so far, the fights still going on included."""

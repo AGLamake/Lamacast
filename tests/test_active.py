@@ -114,6 +114,21 @@ def test_a_second_capture_settles_a_doubtful_first() -> None:
     assert build_active_timeline(frames).at(0)[2] == THIRD.id
 
 
+def test_offensive_counts_only_the_zone_and_takes_a_minute() -> None:
+    attack = load_catalog().layer("lakebalaton_offensiverus_day")
+    assert attack is not None
+    row = 4
+    taken, crowded, _ = attack.layout.sectors[row]
+    players = [on(taken, A, "a"), *(beside(crowded, A, name) for name in "bcd")]
+
+    def at(second: int, score: int) -> Frame:
+        session = Session("s", attack.id, GameMode.OFFENSIVE, allied_score=score)
+        return Frame.build(second * 1000, session, players)
+
+    frames = [*(at(second, 0) for second in range(61)), at(61, 1)]
+    assert build_active_timeline(frames).at(0)[row] == taken.id
+
+
 def test_a_new_match_on_the_same_map_starts_over() -> None:
     frames = [*taking(0, on(FIRST, X, "a")), *taking(200, on(THIRD, X, "a"))]
     timeline = build_active_timeline(frames)

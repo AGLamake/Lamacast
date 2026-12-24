@@ -6,7 +6,7 @@ import { type Owner, type Territory, territoryOf } from './territory'
  * Which of the three points of a row is in play, guessed by playing out the capture of each.
  *
  * The server lists every point a row may have, not the one chosen for the match. A capture takes
- * two minutes of being stronger on the point, so a `Gauge` runs on every point of a contested row.
+ * some time of being stronger on the point, so a `Gauge` runs on every point of a contested row.
  * When the row changes hands, the gauge of the active point must have just filled up; a gauge that
  * fills while the row stays put is not on the active point. The point that is off by the fewest
  * seconds is the one. The choice lasts the whole match: `ActiveTimeline.at(t)` gives it from the
@@ -14,7 +14,10 @@ import { type Owner, type Territory, territoryOf } from './territory'
  */
 
 const ROWS = 5
-const CAPTURE = 120 // seconds to take a point
+const CAPTURE = 120 // seconds to take a point in Warfare
+// In Offensive only the zone counts. One player alone needs a minute there; whether more
+// players are faster is not known.
+const OFFENSIVE_CAPTURE = 60
 const DOUBT = 60 // the most seconds one fight can count against a point
 const MARGIN = 20 // the best point is ahead of the others by this many seconds
 const MAX_STEP = 2 // a gap in the recording does not move the gauges
@@ -60,7 +63,10 @@ export class Gauge {
   private seconds = 0
   private excess = 0 // how long it stayed full without the row changing hands
 
-  constructor(private readonly owner: Owner) {}
+  constructor(
+    private readonly owner: Owner,
+    private readonly length = CAPTURE,
+  ) {}
 
   /** Moves by `step` seconds; `lead` is the allies' strength minus the axis'. */
   feed(lead: number, step: number): void {
@@ -70,16 +76,16 @@ export class Gauge {
     if (this.side === this.owner) return
     this.seconds =
       stronger === this.side
-        ? Math.min(this.seconds + step, CAPTURE + DOUBT)
+        ? Math.min(this.seconds + step, this.length + DOUBT)
         : Math.max(this.seconds - step, 0)
-    this.excess = Math.max(this.excess, this.seconds - CAPTURE)
+    this.excess = Math.max(this.excess, this.seconds - this.length)
   }
 
   /** Seconds this point is off, given who took the row, if anyone did. */
   error(taker: Owner = 'none'): number {
     if (taker === 'none') return this.excess
     const filled = this.side === taker ? this.seconds : 0
-    return Math.min(Math.max(this.excess, Math.abs(CAPTURE - filled)), DOUBT)
+    return Math.min(Math.max(this.excess, Math.abs(this.length - filled)), DOUBT)
   }
 }
 
@@ -106,13 +112,16 @@ export class ActiveTracker {
     const state = territoryOf(layer, map, frame.session)
     if (previous) this.follow(territoryOf(layer, map, previous.session), state)
     const step = previous ? Math.min((frame.t - previous.t) / 1000, MAX_STEP) : 0
+    const warfare = layer.mode === 'warfare'
+    const length = warfare ? CAPTURE : OFFENSIVE_CAPTURE
     for (const row of state.contested) {
       const points = layer.layout.sectors[row]
       const gauges =
-        this.gauges.get(row) ?? new Map(points.map((p) => [p.id, new Gauge(state.owners[row])]))
+        this.gauges.get(row) ??
+        new Map(points.map((p) => [p.id, new Gauge(state.owners[row], length)]))
       this.gauges.set(row, gauges)
       for (const point of points)
-        gauges.get(point.id)?.feed(captureLead(point, frame.players), step)
+        gauges.get(point.id)?.feed(captureLead(point, frame.players, warfare), step)
     }
   }
 
@@ -162,12 +171,19 @@ function closest(errors: Errors): string | null {
   return (second?.[1] ?? Infinity) - error >= MARGIN ? best : null
 }
 
-/** How far the allies are ahead in capture strength; below zero the axis are. */
-function captureLead(point: Objective, players: readonly PlayerRow[]): number {
+/**
+ * How far the allies are ahead in capture strength; below zero the axis are. Without `squares`
+ * only the players inside the zone count.
+ */
+function captureLead(point: Objective, players: readonly PlayerRow[], squares: boolean): number {
   let lead = 0
   for (const { pos, side } of players) {
     if (!pos || (side !== 'allies' && side !== 'axis')) continue
-    const strength = inZone(pos, point) ? IN_ZONE : inSquares(pos, point) ? IN_SQUARES : 0
+    const strength = inZone(pos, point)
+      ? IN_ZONE
+      : squares && inSquares(pos, point)
+        ? IN_SQUARES
+        : 0
     lead += side === 'allies' ? strength : -strength
   }
   return lead

@@ -50,15 +50,18 @@ def in_squares(position: Position, point: Objective) -> bool:
     return _block(position.x) == _block(point.x) and _block(position.y) == _block(point.y)
 
 
-def capture_lead(point: Objective, players: Iterable[Player]) -> int:
-    """How far the allies are ahead in capture strength; below zero the axis are."""
+def capture_lead(point: Objective, players: Iterable[Player], *, squares: bool = True) -> int:
+    """How far the allies are ahead in capture strength; below zero the axis are.
+
+    Without `squares` only the players inside the zone count.
+    """
     lead = 0
     for player in players:
         if player.position is None or player.side not in (Side.ALLIES, Side.AXIS):
             continue
         if in_zone(player.position, point):
             strength = IN_ZONE
-        elif in_squares(player.position, point):
+        elif squares and in_squares(player.position, point):
             strength = IN_SQUARES
         else:
             continue
