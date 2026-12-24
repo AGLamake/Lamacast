@@ -6,6 +6,12 @@ from dataclasses import dataclass
 from lamacast.catalog import Objective
 from lamacast.model import Frame, Player, Position, Side
 
+BLOCK = 40_000  # side of the four squares around a point, cm
+MAP_EDGE = 100_000  # the grid runs from -1 km to 1 km
+
+IN_ZONE = 3  # what a player adds to a capture from inside the zone
+IN_SQUARES = 1  # and from the four squares around it
+
 
 @dataclass(frozen=True, slots=True)
 class Presence:
@@ -39,6 +45,27 @@ def presence_at(point: Objective, players: Iterable[Player]) -> Presence:
     return Presence(allies, axis)
 
 
+def in_squares(position: Position, point: Objective) -> bool:
+    """The four squares of the grid that belong to the point."""
+    return _block(position.x) == _block(point.x) and _block(position.y) == _block(point.y)
+
+
+def capture_lead(point: Objective, players: Iterable[Player]) -> int:
+    """How far the allies are ahead in capture strength; below zero the axis are."""
+    lead = 0
+    for player in players:
+        if player.position is None or player.side not in (Side.ALLIES, Side.AXIS):
+            continue
+        if in_zone(player.position, point):
+            strength = IN_ZONE
+        elif in_squares(player.position, point):
+            strength = IN_SQUARES
+        else:
+            continue
+        lead += strength if player.side is Side.ALLIES else -strength
+    return lead
+
+
 def presence_over(points: Sequence[Objective], frames: Iterable[Frame]) -> dict[str, Presence]:
     """Presence at each point summed over frames (player-frames, not distinct players).
 
@@ -69,3 +96,7 @@ def holder_by_presence(presence: Presence) -> Side:
     if presence.axis > presence.allies:
         return Side.AXIS
     return Side.NONE
+
+
+def _block(coordinate: float) -> int:
+    return int((coordinate + MAP_EDGE) // BLOCK)

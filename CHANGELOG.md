@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The active point of a row is told by capture strength over two minutes, so a crowd on another point no longer
+  misleads it.
+
 ## [0.1.0] - 2026-12-24
 
 The first release.

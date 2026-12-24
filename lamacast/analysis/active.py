@@ -1,24 +1,24 @@
 """Which of the three points of a row is in play, guessed from who stood on them at a capture.
 
-The server lists every point a row may have, not the one chosen for the match. When a row changes
-hands, the side that took it must have outnumbered the other on the active point just before, so
-the row's point is the only one where it did. The choice lasts the whole match: an
+The server lists every point a row may have, not the one chosen for the match. A capture takes about
+two minutes of being stronger on the active point, so when a row changes hands, every point of it
+scores the new owner's lead in strength summed over that time. The scores of all captures of the row
+add up, and the best point is the active one. The choice lasts the whole match: an
 `ActiveTimeline` gives it from the first second. This mirrors `web/src/analysis/active.ts`.
 """
 
-from collections import deque
+from collections import defaultdict, deque
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from lamacast.analysis.capture import ROWS, candidate_points, capture_state
 from lamacast.analysis.overview import locate
-from lamacast.analysis.zones import holder_by_presence, presence_at
+from lamacast.analysis.zones import capture_lead
 from lamacast.catalog import Catalog, Layer, load_catalog
 from lamacast.model import Frame, GameMode, Session, Side
 
-WINDOW = 30_000  # ms before a capture that tell who took the point
-TAKEN = 20  # seconds of the window the new owner leads on the point it takes
-RIVAL = 15  # a lead this long on another point of the row leaves it open which one was taken
+WINDOW = 120_000  # ms, how long a capture takes
+MARGIN = 90  # the best point wins by this much: one player in the zone for half a minute
 MAX_STEP = 2  # a gap in the recording does not count as a lead
 
 ActivePoints = tuple[str | None, ...]
@@ -50,20 +50,20 @@ def build_active_timeline(
 @dataclass(slots=True)
 class _Match:
     start: int
-    taken: list[set[str]] = field(default_factory=lambda: [set() for _ in range(ROWS)])
+    scores: list[dict[str, float]] = field(
+        default_factory=lambda: [defaultdict(float) for _ in range(ROWS)]
+    )
 
     def points(self) -> ActivePoints:
-        """A row whose captures point at different places stays unknown."""
-        return tuple(next(iter(ids)) if len(ids) == 1 else None for ids in self.taken)
+        return tuple(_winner(scores) for scores in self.scores)
 
 
 @dataclass(frozen=True, slots=True)
 class _Moment:
-    """Who led on each contested point, and for how many seconds."""
+    """The allies' lead on each contested point, times the seconds it lasted."""
 
     t: int
-    seconds: float
-    leaders: dict[str, Side]
+    leads: dict[str, float]
 
 
 class ActiveTracker:
@@ -91,12 +91,14 @@ class ActiveTracker:
             changed = [row for row in range(ROWS) if before[row] is not state.owners[row]]
             if len(changed) == 1:
                 self._capture(layer, changed[0], state.owners[changed[0]], frame.t)
+            if changed:
+                self._recent.clear()  # the next capture starts from nothing
         step = min((frame.t - previous.t) / 1000, MAX_STEP) if previous else 0
-        leaders = {
-            point.id: holder_by_presence(presence_at(point, frame.players))
+        leads = {
+            point.id: capture_lead(point, frame.players) * step
             for point in candidate_points(layer, state)
         }
-        self._recent.append(_Moment(frame.t, step, leaders))
+        self._recent.append(_Moment(frame.t, leads))
         while self._recent[0].t < frame.t - WINDOW:
             self._recent.popleft()
 
@@ -104,17 +106,23 @@ class ActiveTracker:
         return ActiveTimeline(tuple((match.start, match.points()) for match in self._matches))
 
     def _capture(self, layer: Layer, row: int, side: Side, t: int) -> None:
-        led = {
-            point.id: sum(
-                moment.seconds
-                for moment in self._recent
-                if moment.t >= t - WINDOW and moment.leaders.get(point.id) is side
+        if side is Side.NONE:
+            return
+        sign = 1 if side is Side.ALLIES else -1
+        scores = self._matches[-1].scores[row]
+        for point in layer.layout.sectors[row]:
+            scores[point.id] += sign * sum(
+                moment.leads.get(point.id, 0) for moment in self._recent if moment.t >= t - WINDOW
             )
-            for point in layer.layout.sectors[row]
-        }
-        rivals = [point for point, seconds in led.items() if seconds >= RIVAL]
-        if side is not Side.NONE and len(rivals) == 1 and led[rivals[0]] >= TAKEN:
-            self._matches[-1].taken[row].add(rivals[0])
+
+
+def _winner(scores: dict[str, float]) -> str | None:
+    """The point clearly ahead of the others and of zero, if there is one."""
+    if not scores:
+        return None
+    best = max(scores, key=lambda point: scores[point])
+    runner_up = max((score for point, score in scores.items() if point != best), default=0)
+    return best if scores[best] - max(0, runner_up) >= MARGIN else None
 
 
 def _restarted(before: Frame, after: Frame, layer: Layer | None) -> bool:
