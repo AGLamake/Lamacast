@@ -5,10 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-24
+
 ### Fixed
 
 - The active point of a row is found by playing out the two-minute capture on each of its points, so a crowd on
   another point no longer misleads it. Points that stay full without a capture are ruled out.
+- In Offensive only the players inside the circle count, and a capture takes a minute.
 
 ## [0.1.0] - 2026-12-24
 

@@ -1,6 +1,6 @@
 [project]
 name = "lamacast"
-version = "0.1.0"
+version = "0.1.1"
 description = "Live map and match replays for Hell Let Loose"
 readme = "README.md"
 requires-python = ">=3.12"
